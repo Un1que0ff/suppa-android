@@ -1,0 +1,9 @@
+# build output and local paths
+/.gradle/
+/build/
+/app/build/
+/dist/
+/local.properties
+*.jks
+*.keystore
+*.log

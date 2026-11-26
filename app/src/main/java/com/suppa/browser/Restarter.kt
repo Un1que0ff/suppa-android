@@ -1,0 +1,25 @@
+package com.suppa.browser
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.os.Process
+
+/**
+ * Restarts Suppa (Update, Restore): runs in its own small process, ends
+ * Suppa's main process, then opens Suppa again with the same tabs.
+ */
+class Restarter : Activity() {
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
+        val pid = intent.getIntExtra("pid", 0)
+        if (pid > 0) Process.killProcess(pid)
+        val main = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        // A moment for the old process to be gone before the new one starts.
+        window.decorView.postDelayed({
+            startActivity(main)
+            finish()
+            Runtime.getRuntime().exit(0)
+        }, 250)
+    }
+}
