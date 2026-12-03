@@ -23,7 +23,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 
 /**
- * Suppa's one window. Layers, bottom to top:
+ * AndroidCraft's one window. Layers, bottom to top:
  *   the bar (ui.html, fills the screen) -> the page (covers the bar's #hole)
  *   -> the tabs screen -> menus and dialogs -> a full-screen video.
  */
@@ -40,6 +40,18 @@ class MainActivity : Activity() {
     private var holeTop = 0f
     private var holeBottom = 0f
     private var keyboardUp = false
+    /** Below the stage: the gesture line or the navigation buttons (or the keyboard). */
+    private var navInset = 0
+    /** Of that, what the page must stay above: buttons and the keyboard (not the gesture line). */
+    private var navReserve = 0
+    /** The address bar slid away while scrolling down. */
+    private var barHidden = false
+    /** Typing in the address bar: the bar shows its suggestions where the page was. */
+    private var typing = false
+    private var barAnim: android.animation.ValueAnimator? = null
+    /** When the bar last slid: the page's own resize right after is not scrolling. */
+    var barMovedAt = 0L
+        private set
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(saved: Bundle?) {
@@ -78,13 +90,19 @@ class MainActivity : Activity() {
         stage.addView(pages, FrameLayout.LayoutParams(-1, -1).apply { topMargin = U.dp(52f) })
         Tabs.container = pages
 
+        Gestures.init(stage)
         Switcher.init(stage)
         Popup.init(stage)
 
         bar.loadUrl("https://suppa.ui/ui.html")
 
-        if (!handleIntent(intent) && !Tabs.restore()) Tabs.newTab()
-        else if (Tabs.tabs.isEmpty()) Tabs.newTab()
+        // Started again from the recent apps after Android closed it: the link that
+        // first opened it is already one of the restored tabs.
+        val fromHistory = saved != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (fromHistory || !handleIntent(intent)) {
+            if (!Tabs.restore()) Tabs.newTab()
+        }
+        if (Tabs.tabs.isEmpty()) Tabs.newTab()
 
         AdBlock.init()
         Scripts.watch()
@@ -102,15 +120,25 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { _, ins ->
             if (fullscreen) {
                 stage.setPadding(0, 0, 0, 0)
+                navInset = 0
+                navReserve = 0
             } else {
                 val bars = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 val ime = ins.getInsets(WindowInsets.Type.ime())
-                stage.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+                // Navigation buttons (not the thin gesture line) must not cover the page.
+                val tappable = ins.getInsets(WindowInsets.Type.tappableElement())
+                // The page goes all the way down, behind the gesture line (like Chrome):
+                // no empty strip at the bottom of the screen.
+                stage.setPadding(bars.left, bars.top, bars.right, 0)
+                navInset = maxOf(bars.bottom, ime.bottom)
+                navReserve = maxOf(tappable.bottom, ime.bottom)
                 // Keyboard closed (Back): the address field stops typing, its buttons come back.
                 val up = ime.bottom > 0
                 if (keyboardUp && !up) Bar.post("{\"type\":\"keyboard_closed\"}")
+                if (up) showBar(false)
                 keyboardUp = up
             }
+            layoutStage()
             WindowInsets.CONSUMED
         }
     }
@@ -119,15 +147,92 @@ class MainActivity : Activity() {
     fun setHole(top: Float, bottom: Float) {
         holeTop = top
         holeBottom = bottom
+        layoutStage()
+    }
+
+    fun isFullscreen() = fullscreen || fullscreenView != null
+
+    /** The navigation bar (or keyboard) height under the stage: menus and screens stay above it. */
+    fun bottomInset() = navInset
+
+    /** The page's top inside the stage (the pull-to-reload circle comes out of it). */
+    fun pageTop(): Float = (pages.layoutParams as FrameLayout.LayoutParams).topMargin + pages.translationY
+
+    /**
+     * The bar fills the stage above the navigation bar (its bottom rows stay
+     * above the gesture line or buttons); the page covers its #hole, or the
+     * whole stage while the bar is hidden.
+     */
+    private fun layoutStage() {
+        if (!::pages.isInitialized || !Switcher.ready()) return
+        val blp = Bar.view.layoutParams as FrameLayout.LayoutParams
+        if (blp.bottomMargin != navInset) {
+            blp.bottomMargin = navInset
+            Bar.view.layoutParams = blp
+        }
+        // The tabs screen too: its buttons stay above the navigation bar.
+        val slp = Switcher.view.layoutParams as FrameLayout.LayoutParams
+        if (slp.bottomMargin != navInset) {
+            slp.bottomMargin = navInset
+            Switcher.view.layoutParams = slp
+        }
         if (fullscreen) return
+        val hidden = barHidden && !typing
+        val t = if (hidden) 0 else Math.round(holeTop)
+        val b = when {
+            hidden -> navReserve
+            holeBottom > 0.5f -> Math.round(holeBottom) + navInset
+            else -> navReserve
+        }
         val lp = pages.layoutParams as FrameLayout.LayoutParams
-        val t = Math.round(top)
-        val b = Math.round(bottom)
         if (lp.topMargin != t || lp.bottomMargin != b) {
             lp.topMargin = t
             lp.bottomMargin = b
             pages.layoutParams = lp
         }
+    }
+
+    /** Scrolling down: the page takes the whole screen; the bar slides away under it. */
+    fun hideBar() {
+        if (barHidden || !Prefs.hideBar || fullscreen || typing || keyboardUp || Find.isOpen() || Switcher.isOpen() || Popup.isOpen()) return
+        if (holeTop < 1f && holeBottom < 1f) return
+        barHidden = true
+        slide(holeTop)
+    }
+
+    /** Scrolling up (or a new page, another tab...): the bar comes back. */
+    fun showBar(animate: Boolean) {
+        if (!barHidden) return
+        barHidden = false
+        if (animate) slide(-holeTop) else {
+            barAnim?.cancel()
+            pages.translationY = 0f
+            layoutStage()
+        }
+    }
+
+    /** The page jumps to its new place at once; moving it back by [from] px and then to 0 looks like a slide. */
+    private fun slide(from: Float) {
+        barMovedAt = System.currentTimeMillis()
+        barAnim?.cancel()
+        layoutStage()
+        if (Math.abs(from) < 1f) return
+        pages.translationY = from
+        barAnim = android.animation.ValueAnimator.ofFloat(from, 0f).apply {
+            duration = 160
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { pages.translationY = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    /** Address field focused: the suggestions list (in the bar) takes the page's place. */
+    fun setTyping(on: Boolean) {
+        if (typing == on) return
+        typing = on
+        if (on) barHidden = false
+        pages.visibility = if (on) View.INVISIBLE else View.VISIBLE
+        layoutStage()
     }
 
     /** The bar's theme: the window around it, and dark or light system icons. */
@@ -166,6 +271,7 @@ class MainActivity : Activity() {
     }
 
     fun toggleFullscreen() {
+        showBar(false)
         fullscreen = !fullscreen
         Bar.view.visibility = if (fullscreen) View.INVISIBLE else View.VISIBLE
         val lp = pages.layoutParams as FrameLayout.LayoutParams
@@ -174,7 +280,7 @@ class MainActivity : Activity() {
             lp.bottomMargin = 0
             pages.layoutParams = lp
         } else {
-            setHole(holeTop, holeBottom)
+            layoutStage()
         }
         systemBars(!fullscreen)
         root.requestApplyInsets()
@@ -202,10 +308,14 @@ class MainActivity : Activity() {
         when {
             fullscreenView != null -> Tabs.activeView()?.webChromeClient?.onHideCustomView()
             Popup.isOpen() -> Popup.close()
+            typing -> { hideKeyboard(); Bar.post("{\"type\":\"keyboard_closed\"}") }
             Find.isOpen() -> Find.close()
             Switcher.isOpen() -> Switcher.close()
             fullscreen -> toggleFullscreen()
+            t?.reader == true -> Reader.close(t)
             t?.view?.canGoBack() == true -> t.view?.goBack()
+            // Opened by a link from another app: back closes it and returns to that app (like Chrome).
+            t != null && t.fromApp -> { Tabs.closeTab(Tabs.active); moveTaskToBack(true) }
             // Opened from another tab: closing it goes back there (like Chrome).
             t != null && t.openerId != 0 && Tabs.byId(t.openerId) != null -> Tabs.closeTab(Tabs.active)
             else -> moveTaskToBack(true)
@@ -221,18 +331,33 @@ class MainActivity : Activity() {
 
     private fun handleIntent(i: Intent?): Boolean {
         i ?: return false
-        val url: String? = when (i.action) {
-            Intent.ACTION_VIEW -> i.dataString
-            Intent.ACTION_WEB_SEARCH -> i.getStringExtra("query")?.let { U.normalizeInput(it, Prefs.searchBase()) }
-            Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
-                Regex("https?://\\S+").find(text)?.value ?: U.normalizeInput(text, Prefs.searchBase())
-            }
+        val text = { s: String? -> s?.trim()?.takeIf { it.isNotEmpty() }?.let { t -> Regex("https?://\\S+").find(t)?.value ?: U.normalizeInput(t, Prefs.searchBase()) } }
+        var url: String? = when (i.action) {
+            Intent.ACTION_VIEW -> i.dataString?.trim()
+            Intent.ACTION_WEB_SEARCH, Intent.ACTION_SEARCH -> i.getStringExtra("query")?.let { U.normalizeInput(it, Prefs.searchBase()) }
+            Intent.ACTION_SEND -> text(i.getStringExtra(Intent.EXTRA_TEXT))
+            // Text selected in any app (and in pages here): "AndroidCraft" in its menu searches for it.
+            Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.let { U.normalizeInput(it, Prefs.searchBase()) }
             else -> null
         }
         if (url.isNullOrEmpty()) return false
-        if (Tabs.tabs.isEmpty()) Tabs.restore()
-        Tabs.newTab(url, true, false)
+        val scheme = url.substringBefore(':').lowercase()
+        if (scheme == "file" || scheme == "content" || scheme == "javascript") return false
+        // A web link without a scheme ("example.com/page") from apps that send it like that.
+        if (!url.contains("://") && scheme != "about" && scheme != "data") url = U.normalizeInput(url, Prefs.searchBase())
+        url = Links.clean(url)
+        if (Tabs.tabs.isEmpty()) Tabs.restore(activateSaved = false)
+        // Whatever covers the page goes away, so the link is seen right away.
+        if (fullscreenView != null) Tabs.activeView()?.webChromeClient?.onHideCustomView()
+        Popup.close()
+        Find.close()
         Switcher.close()
+        hideKeyboard()
+        showBar(false)
+        // Opened from another app (not shared or searched here): Back returns to that app.
+        val fromApp = i.action == Intent.ACTION_VIEW && i.getStringExtra("com.android.browser.application_id") != packageName
+        val t = Tabs.newTab(url, true, false)
+        t.fromApp = fromApp
         i.action = null
         return true
     }
@@ -308,7 +433,7 @@ class MainActivity : Activity() {
 
     private fun askDefault() {
         if (!Prefs.askDefault || PagesHost.isDefault() || Popup.isOpen()) return
-        Popup.dialog("Make Suppa your default browser?", "Links from other apps then open in Suppa.", listOf("Make default", "Not now", "Don't ask again")) { i ->
+        Popup.dialog("Make AndroidCraft your default browser?", "Links from other apps then open in AndroidCraft.", listOf("Make default", "Not now", "Don't ask again")) { i ->
             when (i) {
                 0 -> makeDefault()
                 2 -> { Prefs.askDefault = false; Prefs.save() }
@@ -318,6 +443,24 @@ class MainActivity : Activity() {
 
     // ---- life --------------------------------------------------------------------------
 
+    /** Leaving the app while a video plays full screen: it keeps playing in a small window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (fullscreenView != null && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            try {
+                enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build())
+            } catch (e: Exception) {
+                U.log("picture in picture: $e")
+            }
+        }
+    }
+
+    /** Incognito tabs: no screenshots, and the recent apps screen shows no picture of them (like Chrome). */
+    fun secure(on: Boolean) {
+        if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
     override fun onPause() {
         super.onPause()
         if (!restarting) Tabs.saveSession()
@@ -325,12 +468,18 @@ class MainActivity : Activity() {
         Tabs.activeView()?.onPause()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // The launcher icon takes the accent colour (only while AndroidCraft is not on screen).
+        if (!restarting) Icons.apply()
+    }
+
     override fun onResume() {
         super.onResume()
         Tabs.activeView()?.onResume()
     }
 
-    /** Update / restore: Suppa starts again with the same tabs. */
+    /** Update / restore: AndroidCraft starts again with the same tabs. */
     fun restart(saveSession: Boolean = true) {
         if (saveSession) Tabs.saveSession()
         // A restored backup's session.txt must not be overwritten on the way out.

@@ -1,4 +1,4 @@
-// Suppa Browser - YouTube ad skipper. Runs on youtube.com when the ad blocker
+// AndroidCraft - YouTube ad skipper. Runs on youtube.com when the ad blocker
 // is on for it (a backstop for ads the filter lists miss):
 //  * a video ad is muted, jumped to its end and its "Skip" button clicked;
 //  * ad slots in the feed, search, next to videos and over the player are hidden.

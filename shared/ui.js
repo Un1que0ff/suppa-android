@@ -1,4 +1,4 @@
-// Suppa Browser - top bar logic. Edit, then press "Update" in the browser.
+// AndroidCraft - top bar logic. Edit, then press "Update" in the browser.
 //
 // Messages to the browser:   post({cmd: ...})
 //   navigate {text}  activate {index}  close {index}  run {name}
@@ -134,9 +134,9 @@ function setIcon(el, t) {
   }
 }
 
-// Site icons in Suppa's theme (light / dark), not the system's:
+// Site icons in AndroidCraft's theme (light / dark), not the system's:
 //  * An SVG icon that changes colour by itself (Rust's: white on dark systems)
-//    follows the system setting, so it is shown as a copy set to Suppa's theme.
+//    follows the system setting, so it is shown as a copy set to AndroidCraft's theme.
 //  * An icon of one plain colour on a see-through background (GitHub's white
 //    cat, a black logo) gets class "ic-w" (white) or "ic-b" (black); the page
 //    inverts "ic-w" in the light theme and "ic-b" in the dark one.
@@ -179,7 +179,7 @@ async function checkIcon(src, light) {
     if (/svg/.test(blob.type) || /\.svg(\?|$)/i.test(src)) {
       const text = await blob.text();
       if (/prefers-color-scheme/i.test(text)) {
-        // Set the icon's own light/dark choice to Suppa's theme.
+        // Set the icon's own light/dark choice to AndroidCraft's theme.
         const yes = 'min-width: 0px', no = 'max-width: 0px) and (min-width: 1px';
         const fixed = text
           .replace(/prefers-color-scheme\s*:\s*dark/gi, light ? no : yes)
@@ -826,7 +826,7 @@ function applyRows() {
   layoutTabs();
 }
 
-// Window buttons: right end of the top-most row. No row at the top: Suppa
+// Window buttons: right end of the top-most row. No row at the top: AndroidCraft
 // draws them itself, floating over the page (winbtn.rs).
 let nativeButtons = true;   // false on Linux: the buttons always stay in the bar
 function placeWindowButtons(top) {
@@ -1028,7 +1028,7 @@ window.chrome.webview.addEventListener('message', (e) => {
     b.classList.toggle('busy', !!m.building);
     b.querySelector('.upd').textContent = m.building ? 'Building…' : 'Update';
     b.title = m.building
-      ? 'Building the new version of Suppa...'
+      ? 'Building the new version of AndroidCraft...'
       : m.available
         ? 'Changes are ready (scripts folder or Rust code) - open the menu and click Update'
         : 'Menu: Update, Extensions, Ad blocker, Log, Theme, Settings';

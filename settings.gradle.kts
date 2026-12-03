@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Suppa"
+rootProject.name = "AndroidCraft"
 include(":app")

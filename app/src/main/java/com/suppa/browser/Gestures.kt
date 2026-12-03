@@ -1,0 +1,226 @@
+package com.suppa.browser
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.webkit.WebView
+import android.widget.FrameLayout
+import kotlin.math.abs
+import kotlin.math.min
+
+/**
+ * A page's WebView. It tells [Gestures] about every touch (pull down to
+ * reload, hiding the address bar while scrolling) before the page gets it;
+ * the page always gets every touch too (Gestures never takes one away).
+ */
+@SuppressLint("ViewConstructor")
+class PageView(ctx: Context) : WebView(ctx) {
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        Gestures.onTouch(this, e)
+        // A tap after the address bar or a menu had the focus: the page takes it
+        // first, so its drop-down lists (<select>) and text fields open on the first tap.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && !hasFocus()) requestFocus()
+        return super.dispatchTouchEvent(e)
+    }
+
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+        super.onScrollChanged(l, t, oldl, oldt)
+        Gestures.onScroll(this, t, t - oldt)
+    }
+}
+
+/** Pull down to reload, and the address bar that hides while you scroll down (like Chrome). */
+object Gestures {
+    private var downX = 0f
+    private var downY = 0f
+    private var downAt = 0L
+    private var atTop = false
+    private var pulling = false
+    private var pullFrom = 0f
+    private var pull = 0f
+    /** The page said this touch is its own (an inner list scrolled, a map, a game...). */
+    private var vetoAt = 0L
+    private var touching = false
+    private var lastTouch = 0L
+    private var scrollSum = 0
+    lateinit var indicator: PullIndicator
+
+    private fun slop() = ViewConfiguration.get(MainActivity.act).scaledTouchSlop
+
+    fun init(stage: FrameLayout) {
+        indicator = PullIndicator(stage.context)
+        stage.addView(indicator, FrameLayout.LayoutParams(U.dp(40f), U.dp(40f)).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL })
+        indicator.visibility = View.GONE
+    }
+
+    /** page.js: the page handles this touch itself (its own scrolling, preventDefault...). */
+    fun veto() {
+        vetoAt = System.currentTimeMillis()
+        if (pulling) cancelPull()
+    }
+
+    fun onTouch(v: WebView, e: MotionEvent) {
+        if (Tabs.activeView() !== v) return
+        lastTouch = System.currentTimeMillis()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touching = true
+                downX = e.x
+                downY = e.y
+                downAt = System.currentTimeMillis()
+                atTop = !v.canScrollVertically(-1)
+                pulling = false
+                pull = 0f
+                scrollSum = 0
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> if (pulling) cancelPull() else atTop = false
+            MotionEvent.ACTION_MOVE -> {
+                val dy = e.y - downY
+                val dx = e.x - downX
+                if (!pulling) {
+                    if (atTop && Prefs.pullRefresh && e.pointerCount == 1 && vetoAt < downAt && dy > slop() && dy > 2 * abs(dx) &&
+                        System.currentTimeMillis() - downAt < 600 && !v.canScrollVertically(-1) && !MainActivity.act.isFullscreen()
+                    ) {
+                        pulling = true
+                        pullFrom = e.y
+                    }
+                } else {
+                    if (v.canScrollVertically(-1)) { cancelPull(); return }
+                    pull = e.y - pullFrom
+                    if (pull < 0) { cancelPull(); atTop = false; return }
+                    indicator.drag(pull)
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                touching = false
+                if (pulling) {
+                    pulling = false
+                    if (pull > U.dp(PullIndicator.TRIGGER_DP).toFloat()) {
+                        indicator.spin()
+                        Commands.run("reload")
+                    } else {
+                        indicator.retract()
+                    }
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                touching = false
+                if (pulling) cancelPull()
+            }
+        }
+    }
+
+    private fun cancelPull() {
+        pulling = false
+        indicator.retract()
+    }
+
+    /** The page scrolled: down hides the address bar, up brings it back. */
+    fun onScroll(v: WebView, y: Int, dy: Int) {
+        if (Tabs.activeView() !== v || dy == 0) return
+        val act = MainActivity.act
+        if (y <= 0) { act.showBar(true); scrollSum = 0; return }
+        // The page grew or shrank because the bar just slid: that moves it a little by itself.
+        if (System.currentTimeMillis() - act.barMovedAt < 450) { scrollSum = 0; return }
+        // Only scrolling you do (a finger or its fling), not the page resizing itself.
+        if (!touching && System.currentTimeMillis() - lastTouch > 2500) return
+        if ((scrollSum > 0) != (dy > 0)) scrollSum = 0
+        scrollSum += dy
+        val step = U.dp(28f)
+        if (scrollSum > step) { act.hideBar(); scrollSum = 0 }
+        else if (scrollSum < -step) { act.showBar(true); scrollSum = 0 }
+    }
+
+    /** A page finished loading: a spinning indicator goes away. */
+    fun loaded() {
+        if (indicator.visibility == View.VISIBLE && !pulling) indicator.retract()
+    }
+}
+
+/** The round reload arrow that follows your finger (Chrome's pull-to-refresh circle). */
+class PullIndicator(ctx: Context) : View(ctx) {
+    companion object {
+        const val TRIGGER_DP = 90f
+    }
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val box = RectF()
+    private var progress = 0f
+    private var spinning = false
+    private var spinAngle = 0f
+    private var anim: ValueAnimator? = null
+
+    init {
+        elevation = U.dp(6f).toFloat()
+    }
+
+    /** Where the page starts (its top inside the stage). */
+    private fun top(): Float = MainActivity.act.pageTop()
+
+    fun drag(d: Float) {
+        anim?.cancel()
+        spinning = false
+        visibility = VISIBLE
+        val trigger = U.dp(TRIGGER_DP).toFloat()
+        progress = min(1f, d / trigger)
+        // Follows the finger, slower the further it goes.
+        val travel = min(d * 0.55f, trigger * 0.9f)
+        translationY = top() - height + travel
+        alpha = 0.4f + 0.6f * progress
+        rotation = d * 0.8f
+        invalidate()
+    }
+
+    fun spin() {
+        anim?.cancel()
+        spinning = true
+        progress = 1f
+        alpha = 1f
+        translationY = top() + U.dp(16f)
+        anim = ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 800
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener { spinAngle = it.animatedValue as Float; invalidate() }
+            start()
+        }
+        // Never spins forever (a page that never finishes loading).
+        U.later(8000) { if (spinning) retract() }
+    }
+
+    fun retract() {
+        anim?.cancel()
+        spinning = false
+        if (visibility != VISIBLE) return
+        animate().translationY(top() - height).alpha(0f).setDuration(180).withEndAction { visibility = GONE }.start()
+    }
+
+    override fun onDraw(c: Canvas) {
+        val accent = try { Color.parseColor(Prefs.accentColor()) } catch (_: Exception) { Color.MAGENTA }
+        paint.color = try { Color.parseColor(Prefs.color("panel")) } catch (_: Exception) { Color.DKGRAY }
+        val r = width / 2f
+        c.drawCircle(r, r, r, paint)
+        ring.color = accent
+        ring.strokeWidth = U.dp(2.5f).toFloat()
+        val p = U.dp(11f).toFloat()
+        box.set(p, p, width - p, height - p)
+        if (spinning) {
+            c.drawArc(box, spinAngle, 270f, false, ring)
+        } else {
+            c.drawArc(box, -90f, 300f * progress, false, ring)
+            if (progress >= 1f) {
+                // Ready: a filled dot in the middle says "let go".
+                paint.color = accent
+                c.drawCircle(r, r, U.dp(3f).toFloat(), paint)
+            }
+        }
+    }
+}

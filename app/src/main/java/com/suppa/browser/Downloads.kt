@@ -76,7 +76,7 @@ object Downloads {
             }
             url.startsWith("data:") -> saveData(url, name)
             url.startsWith("http") -> enqueue(url, name, ua, mime ?: "", t?.url ?: "")
-            else -> Popup.message("Download failed", "Suppa can't download this kind of address.")
+            else -> Popup.message("Download failed", "AndroidCraft can't download this kind of address.")
         }
     }
 
@@ -99,7 +99,7 @@ object Downloads {
         }
     }
 
-    /** Suppa's own downloads (an update): to Suppa's folder, then [done]. */
+    /** AndroidCraft's own downloads (an update): to AndroidCraft's folder, then [done]. */
     fun internal(url: String, name: String, done: (Uri?) -> Unit) {
         val r = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
@@ -137,6 +137,9 @@ object Downloads {
             else saveData(data, name.ifEmpty { n })
         }
     }
+
+    /** A file made here (≡ -> Save page for offline) into Downloads. */
+    fun saveFile(name: String, mime: String, bytes: ByteArray, url: String) = saveBytes(name, mime, bytes, url)
 
     private fun saveBytes(name: String, mime: String, bytes: ByteArray, url: String) {
         U.bg {

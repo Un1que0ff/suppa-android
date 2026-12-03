@@ -10,9 +10,9 @@ import java.io.ByteArrayInputStream
 import java.util.WeakHashMap
 
 /**
- * Suppa's own pages (https://suppa.ui/, suppa.settings, suppa.history,
+ * AndroidCraft's own pages (https://suppa.ui/, suppa.settings, suppa.history,
  * suppa.downloads, suppa.newtab) are answered from the scripts folder, like
- * the request interceptor on Windows. They talk to Suppa with
+ * the request interceptor on Windows. They talk to AndroidCraft with
  * window.chrome.webview.postMessage(...) and get messages through its
  * "message" event, the same API as WebView2: SHIM provides it on Android on
  * top of a message channel that only these origins get (web sites never see it).
@@ -39,7 +39,7 @@ hook();})();</script>"""
 
     private val replies = WeakHashMap<WebView, JavaScriptReplyProxy>()
 
-    /** Lets this view's Suppa pages talk to [onMessage] (view, origin host, text). */
+    /** Lets this view's AndroidCraft pages talk to [onMessage] (view, origin host, text). */
     fun attach(view: WebView, onMessage: (WebView, String, String) -> Unit) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             U.log("WebView too old: no message listener (update Android System WebView)")
@@ -53,7 +53,7 @@ hook();})();</script>"""
         }
     }
 
-    /** Sends a message (JSON text) to the Suppa page shown in [view]. */
+    /** Sends a message (JSON text) to the AndroidCraft page shown in [view]. */
     fun send(view: WebView?, json: String) {
         if (view == null) return
         U.ui {
@@ -70,7 +70,7 @@ hook();})();</script>"""
     /** Interface scale for the chrome views (bar, menus, tab grid). */
     fun scale() = Prefs.uiScale / 100f
 
-    /** Answers requests for Suppa's own pages; null for everything else. */
+    /** Answers requests for AndroidCraft's own pages; null for everything else. */
     fun serve(url: String, chrome: Boolean = false): WebResourceResponse? {
         val uri = Uri.parse(url)
         val host = uri.host ?: return null

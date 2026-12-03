@@ -67,6 +67,16 @@ object Bar {
             }
             "accent" -> accent = s("color")
             "focus_page" -> Tabs.activeView()?.requestFocus()
+            "typing" -> MainActivity.act.setTyping(v.optBoolean("on"))
+            "suggest" -> post(U.obj("type" to "suggest", "seq" to v.optInt("seq"), "items" to Suggest.query(s("text"))))
+            "suggest_open" -> {
+                val id = v.optInt("tab")
+                val i = Tabs.tabs.indexOfFirst { it.id == id }
+                if (id != 0 && i >= 0) Tabs.activate(i) else Tabs.navigateActive(s("url"))
+                MainActivity.act.hideKeyboard()
+            }
+            "swipe_tab" -> if (Prefs.swipeTabs) Tabs.switchBy(n("d").toInt())
+            "site_info" -> Commands.run("site_info")
             "hole" -> MainActivity.act.setHole(px(n("top")), px(n("bottom")))
             "find" -> Find.onMessage(v)
             "rows" -> {}
@@ -85,6 +95,7 @@ object Bar {
                 "order" to U.jarr(Prefs.rowOrder), "pos" to pos, "native_buttons" to true,
                 "tab_corners" to Prefs.tabCorners, "squircle" to (Prefs.cornerShape == "squircle"),
                 "theme" to Prefs.themeName(), "icons" to Prefs.iconPack, "scale" to Bridge.scale(),
+                "swipe" to Prefs.swipeTabs,
             ),
         )
         Popup.theme()
@@ -126,6 +137,7 @@ object Bar {
                 "ads" to ads, "back" to (v?.canGoBack() ?: false), "fwd" to (v?.canGoForward() ?: false), "max" to true,
                 "inc" to inc, "groups" to Tabs.groupsJson(), "star" to (url.isNotEmpty() && Saved.contains(url)),
                 "count" to Tabs.tabs.count { it.incognito == inc }, "progress" to (if (t?.loading == true) t.progress else 100),
+                "secure" to url.startsWith("https:"),
             ),
         )
     }

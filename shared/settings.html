@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Suppa Browser - Settings tab. Edit, then press "Update" in the browser. -->
+<!-- AndroidCraft - Settings tab. Edit, then press "Update" in the browser. -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -150,6 +150,23 @@
   .reset { height: 26px; padding: 0 10px; font-size: 9pt; }
   .reset[hidden] { display: none; }
   code { font: 9pt Consolas, monospace; color: var(--muted); word-break: break-all; }
+  /* A phone: a control that does not fit next to its text goes under it, and
+     long texts wrap instead of being squeezed into a narrow column. */
+  @media (max-width: 640px) {
+    section { padding: 4px 14px; }
+    .row { flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; }
+    .row > .label { flex: 1 1 190px; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+    .row > .label small { font-size: 9.5pt; margin-top: 3px; }
+    .row > :not(.label) { max-width: 100%; }
+    .row > select, .row > input[type=text] { flex: 1 1 100%; height: 38px; }
+    .row > .seg, .row > .swatches { flex: 1 1 100%; justify-content: flex-start; }
+    .row > input[type=range] { flex: 1 1 140px; }
+    .row > button { height: 36px; }
+    #home-custom { width: 100%; }
+    .pw-row { flex-wrap: wrap; }
+    .pw-site { flex: 1 1 100%; }
+    h1 { font-size: 20px; margin-bottom: 14px; }
+  }
 </style>
 </head>
 <body>
@@ -291,7 +308,7 @@
         <div class="label">New tabs and Home button open</div>
         <select id="home-kind">
           <option value="https://www.google.com/">Google</option>
-          <option value="https://suppa.newtab/">Suppa start page</option>
+          <option value="https://suppa.newtab/">AndroidCraft start page</option>
           <option value="custom">Custom address...</option>
         </select>
         <input type="text" id="home-custom" placeholder="https://..." spellcheck="false">
@@ -305,7 +322,7 @@
       <h2>Default browser</h2>
       <div class="row">
         <div class="label" id="default-label">Default browser<small id="default-note"></small></div>
-        <button class="primary" id="default-btn" data-action="make_default">Make Suppa the default</button>
+        <button class="primary" id="default-btn" data-action="make_default">Make AndroidCraft the default</button>
       </div>
     </section>
   </div>
@@ -331,6 +348,55 @@
     </section>
   </div>
 
+  <div class="page" id="p-browsing" data-title="Browsing" data-only-android>
+    <section>
+      <h2>Scrolling and gestures</h2>
+      <div class="row">
+        <div class="label">Hide the address bar while scrolling<small>Scroll down: the page gets the whole screen. Scroll up: the bar comes back</small></div>
+        <label class="sw"><input type="checkbox" id="hide_bar"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label">Pull down to reload<small>At the top of a page, pull down and let go to reload it</small></div>
+        <label class="sw"><input type="checkbox" id="pull_refresh"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label">Swipe on the address bar<small>Sideways: the previous or next tab. Down: the tabs screen</small></div>
+        <label class="sw"><input type="checkbox" id="swipe_tabs"><span></span></label>
+      </div>
+    </section>
+    <section>
+      <h2>Pages</h2>
+      <div class="row">
+        <div class="label">Dark websites<small>Light pages are shown dark while AndroidCraft uses a dark theme</small></div>
+        <label class="sw"><input type="checkbox" id="dark_pages"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label">Zoom on every website<small>Pinch to zoom also where a site turned zooming off</small></div>
+        <label class="sw"><input type="checkbox" id="force_zoom"><span></span></label>
+      </div>
+    </section>
+    <section>
+      <h2>Safety</h2>
+      <div class="row">
+        <div class="label">Secure connections first (HTTPS)<small>Links to http:// sites try https:// first; AndroidCraft asks before opening a site that has no secure version</small></div>
+        <label class="sw"><input type="checkbox" id="https_first"><span></span></label>
+      </div>
+      <div class="row" id="http-row">
+        <div class="label">Not secure sites you opened anyway<div class="chips" id="http_allow"></div></div>
+      </div>
+      <div class="row">
+        <div class="label">Clean links<small>Tracking parts of addresses (utm_..., fbclid...) are removed before a page opens or a link is shared</small></div>
+        <label class="sw"><input type="checkbox" id="clean_links"><span></span></label>
+      </div>
+      <div class="row" id="popup-row">
+        <div class="label">Sites allowed to open pop-ups<small>Other sites can only open a new tab when you tap something</small><div class="chips" id="popup_allow"></div></div>
+      </div>
+      <div class="row" id="perm-row">
+        <div class="label">Site permissions<small>Camera, microphone and location answers AndroidCraft remembers. × = ask again</small><div class="chips" id="site_perms"></div></div>
+      </div>
+    </section>
+  </div>
+
   <div class="page" id="p-privacy" data-title="Privacy">
     <section>
       <h2>Ads and cookies</h2>
@@ -345,8 +411,15 @@
         <div class="label">Accept cookie popups automatically<small>Clicks "Accept all" on cookie banners (edit scripts\cookies.js to change how)</small></div>
         <label class="sw"><input type="checkbox" id="cookies"><span></span></label>
       </div>
+      <div class="row" data-only-android>
+        <div class="label">Answer cookie popups with</div>
+        <select id="cookie_mode">
+          <option value="necessary">Only necessary cookies (Reject all)</option>
+          <option value="all">Accept all</option>
+        </select>
+      </div>
     </section>
-    <section>
+    <section data-win>
       <h2>Forms</h2>
       <div class="row" data-win>
         <div class="label">Fill in forms (names, addresses)</div>
@@ -451,7 +524,7 @@
     <section data-win data-android>
       <h2>New versions</h2>
       <div class="row">
-        <div class="label">Check for updates automatically<small id="update-note">Once a day Suppa asks GitHub for the newest version (only the version number is read; nothing about you is sent). Installed with the setup, Suppa updates itself with one click</small></div>
+        <div class="label">Check for updates automatically<small id="update-note">Once a day AndroidCraft asks GitHub for the newest version (only the version number is read; nothing about you is sent). Installed with the setup, AndroidCraft updates itself with one click</small></div>
         <label class="sw"><input type="checkbox" id="auto_update"><span></span></label>
       </div>
       <div class="row">
@@ -463,7 +536,7 @@
     <section>
       <h2>Scripts</h2>
       <div class="row">
-        <div class="label">Reload scripts<small>Restarts Suppa and loads changes from the scripts folder; rebuilds Suppa.exe if the Rust code changed</small></div>
+        <div class="label">Reload scripts<small>Restarts AndroidCraft and loads changes from the scripts folder; rebuilds BrowserCraft.exe if the Rust code changed</small></div>
         <button data-action="update">Reload now</button>
       </div>
       <div class="row">
@@ -544,12 +617,12 @@ function render() {
   document.body.classList.toggle('light', !S.dark);
   // drop-down lists, number fields and scrollbars drawn for the theme (not always light)
   document.documentElement.style.colorScheme = S.dark ? 'dark' : 'light';
-  // Parts that only exist in Suppa for Windows (WebView2 features); data-android:
-  // also in Suppa for Android; data-only-android: only there.
+  // Parts that only exist in BrowserCraft for Windows (WebView2 features); data-android:
+  // also in AndroidCraft; data-only-android: only there.
   const android = S.platform === 'android';
   document.querySelectorAll('[data-win]').forEach((e) => { e.style.display = S.platform === 'linux' || (android && !e.hasAttribute('data-android')) ? 'none' : ''; });
   document.querySelectorAll('[data-only-android]').forEach((e) => { e.style.display = android ? '' : 'none'; });
-  if (android) androidTexts();
+  if (android) { androidTexts(); renderBrowsing(); }
   applyColors(S.palette || S.colors);
   const acc = S.accent === 'cycle' ? '#b07cff' : S.accent === 'windows' ? S.windows_accent : S.accent;
   document.body.style.setProperty('--accent', acc);
@@ -593,25 +666,63 @@ function render() {
   $('scripts-path').textContent = S.scripts;
   $('data-path').textContent = S.data;
   $('default-note').textContent = S.is_default
-    ? 'Suppa is your default browser - links from other apps open here'
-    : 'Links from other apps open in another browser.' + (S.platform === 'linux' ? '' : android ? ' Android will ask you to choose Suppa.' : ' Windows will ask you to choose Suppa.');
+    ? 'AndroidCraft is your default browser - links from other apps open here'
+    : 'Links from other apps open in another browser.' + (S.platform === 'linux' ? '' : android ? ' Android will ask you to choose AndroidCraft.' : ' Windows will ask you to choose AndroidCraft.');
   $('default-btn').style.display = S.is_default ? 'none' : '';
   const engine = S.platform === 'linux' ? '' : android ? 'Android System WebView ' : 'WebView2 ';
-  $('about').textContent = 'Suppa Browser ' + S.version + (S.engine ? ' · ' + engine + S.engine : '');
+  $('about').textContent = 'AndroidCraft ' + S.version + (S.engine ? ' · ' + engine + S.engine : '');
 }
 
-// Suppa for Android: no tab row (tabs have their own screen), rows only at the
+// AndroidCraft: no tab row (tabs have their own screen), rows only at the
 // top or bottom, and a few texts about the phone instead of Windows.
 function androidTexts() {
   $('pw-note').textContent = 'Offers to save passwords and fills them in next time. Showing, copying or exporting them asks for your fingerprint, face or screen lock first';
   $('import-note').textContent = 'From a bookmarks .html file exported by Chrome, Edge, Firefox or another browser. They go to ≡ -> Bookmarks.';
   $('backup-note').textContent = 'Settings, bookmarks, open tabs, history, your scripts and saved passwords in one .zip. Passwords can be restored on this phone.';
-  $('update-note').textContent = 'Once a day Suppa asks GitHub for the newest version (only the version number is read; nothing about you is sent). A new version installs with one tap';
+  $('update-note').textContent = 'Once a day AndroidCraft asks GitHub for the newest version (only the version number is read; nothing about you is sent). A new version installs with one tap';
+  // No keyboard on a phone: "(Ctrl+H)" and the like go away.
+  document.querySelectorAll('.label small, .label').forEach((el) => {
+    for (const n of el.childNodes) if (n.nodeType === 3 && /Ctrl\s*\+/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/\s*\((Ctrl|Alt)\s*\+[^)]*\)/g, '');
+  });
+  const ck = $('cookies').closest('.row').querySelector('.label');
+  ck.firstChild.textContent = 'Answer cookie popups for me';
+  ck.querySelector('small').textContent = 'Cookie banners are answered automatically, the way you choose below';
   document.querySelectorAll('#bar-pos button[data-v=left], #bar-pos button[data-v=right]').forEach((b) => { b.style.display = 'none'; });
   const sb = $('saved_bar').closest('.row');
   sb.querySelector('.label').firstChild.textContent = 'Show bookmarks bar';
   sb.querySelector('small').textContent = 'Bookmarks are always in ≡ -> Bookmarks; this also shows them as a row';
 }
+
+// Settings -> Browsing (AndroidCraft): switches and lists of sites.
+function chipList(box, items, label, onRemove) {
+  box.textContent = '';
+  for (const it of items) {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = label(it);
+    const x = document.createElement('button');
+    x.textContent = '×';
+    x.title = 'Remove';
+    x.onclick = () => onRemove(it);
+    chip.appendChild(x);
+    box.appendChild(chip);
+  }
+}
+function renderBrowsing() {
+  for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first']) $(k).checked = !!S[k];
+  $('cookie_mode').value = S.cookie_mode || 'necessary';
+  const pa = S.popup_allow || [], ha = S.http_allow || [], sp = S.site_perms || [];
+  $('popup-row').querySelector('small').style.display = pa.length ? 'none' : '';
+  chipList($('popup_allow'), pa, (h) => h, (h) => set('popup_allow_remove', h));
+  $('http-row').style.display = ha.length ? '' : 'none';
+  chipList($('http_allow'), ha, (h) => h, (h) => set('http_allow_remove', h));
+  $('perm-row').style.display = sp.length ? '' : 'none';
+  chipList($('site_perms'), sp, (p) => p.site + ': ' + p.what + (p.allow ? ' allowed' : ' blocked'), (p) => set('site_perm_remove', p.key));
+}
+for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first']) {
+  $(k).addEventListener('change', () => set(k, $(k).checked));
+}
+$('cookie_mode').addEventListener('change', () => set('cookie_mode', $('cookie_mode').value));
 
 // ---- Pro settings -> Colors ----
 const COLORS_ALL = [
@@ -822,6 +933,7 @@ for (const p of PAGES) {
   b.dataset.page = p.id;
   if (p.hasAttribute('data-win')) b.setAttribute('data-win', '');
   if (p.hasAttribute('data-android')) b.setAttribute('data-android', '');
+  if (p.hasAttribute('data-only-android')) b.setAttribute('data-only-android', '');
   b.addEventListener('click', () => showPage(p.id));
   $('nav-list').appendChild(b);
 }
@@ -829,6 +941,7 @@ function showPage(id) {
   const p = $(id);
   if (!p || (S && S.platform === 'linux' && p.hasAttribute('data-win'))) id = PAGES[0].id;
   else if (S && S.platform === 'android' && p.hasAttribute('data-win') && !p.hasAttribute('data-android')) id = PAGES[0].id;
+  else if (S && S.platform !== 'android' && p.hasAttribute('data-only-android')) id = PAGES[0].id;
   if (page === 'p-passwords' && id !== page) pwShown = {};   // shown passwords hide again
   page = id;
   for (const x of PAGES) x.classList.toggle('on', x.id === id);
@@ -842,7 +955,7 @@ showPage(location.hash ? 'p-' + location.hash.slice(1) : (localStorage.getItem('
 
 // ---- Password manager ----
 // The list never holds passwords; one is fetched only when its Show button is
-// clicked, and Copy goes straight from Suppa to the clipboard.
+// clicked, and Copy goes straight from AndroidCraft to the clipboard.
 let PW = null;
 let pwShown = {};
 const pwKey = (it) => it.realm + '\n' + it.user;
@@ -862,7 +975,7 @@ function renderPw() {
   const items = PW.items.filter((it) => !q || it.site.toLowerCase().includes(q) || it.user.toLowerCase().includes(q) || it.url.toLowerCase().includes(q));
   $('pw-count').textContent = PW.items.length ? '- ' + PW.items.length : '';
   $('pw-pending').hidden = !PW.pending;
-  $('pw-pending-text').textContent = PW.pending + (PW.pending === 1 ? ' password is' : ' passwords are') + ' deleted when Suppa restarts.';
+  $('pw-pending-text').textContent = PW.pending + (PW.pending === 1 ? ' password is' : ' passwords are') + ' deleted when AndroidCraft restarts.';
   if (PW.error || !items.length) {
     const e = document.createElement('div');
     e.className = 'pw-empty';

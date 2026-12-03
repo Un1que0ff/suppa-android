@@ -170,7 +170,8 @@ object Popup {
         val f = Bridge.scale() * U.density()
         val m = U.dp(8f)
         val sw = stage.width - stage.paddingLeft - stage.paddingRight
-        val sh = stage.height - stage.paddingTop - stage.paddingBottom
+        // Above the navigation bar and the keyboard (the stage itself goes behind them).
+        val sh = stage.height - stage.paddingTop - stage.paddingBottom - MainActivity.act.bottomInset()
         // Rounded up: a pixel short would give the menu a scrollbar.
         val w = Math.ceil(wCss * f).toInt().coerceAtMost(sw - 2 * m)
         val h = Math.ceil(hCss * f).toInt().coerceAtMost(sh - 2 * m)

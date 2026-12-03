@@ -18,7 +18,7 @@ object Backup {
     private val FILES = listOf("settings.ini", "saved.json", "session.txt", "downloads.json", "passwords.json", "passwords_never.txt", "newtab_hidden.txt")
 
     fun backup() {
-        val name = "Suppa backup " + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()) + ".zip"
+        val name = "AndroidCraft backup " + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()) + ".zip"
         Tabs.saveSession()
         MainActivity.act.createDocument(name, "application/zip") { uri ->
             uri ?: return@createDocument
@@ -51,7 +51,7 @@ object Backup {
             uri ?: return@openDocument
             Popup.confirm(
                 "Restore this backup?",
-                "Your settings, saved tabs, open tabs, history and saved passwords are replaced by the backup's, then Suppa restarts.",
+                "Your settings, saved tabs, open tabs, history and saved passwords are replaced by the backup's, then AndroidCraft restarts.",
                 "Restore",
             ) {
                 U.bg {

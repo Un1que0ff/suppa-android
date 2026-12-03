@@ -3,7 +3,7 @@ package com.suppa.browser
 import org.json.JSONObject
 import java.io.File
 
-/** settings.ini: the same file and keys as Suppa for Windows (settings.rs). */
+/** settings.ini: the same file and keys as BrowserCraft for Windows (settings.rs). */
 object Prefs {
     val SEARCH_ENGINES = listOf(
         "Google" to "https://www.google.com/search",
@@ -53,6 +53,25 @@ object Prefs {
     val colorsLight = mutableListOf<Pair<String, String>>()
     val allow = mutableListOf<String>()
     var textZoom = 100
+
+    // Phone extras (Settings -> Browsing).
+    var hideBar = true
+    var pullRefresh = true
+    var swipeTabs = true
+    var darkPages = false
+    var forceZoom = false
+    var cleanLinks = true
+    var httpsFirst = true
+    /** Cookie popups: "necessary" (Reject all / only necessary) or "all" (Accept all). */
+    var cookieMode = "necessary"
+    var readerFont = "serif"
+    var readerSize = 20
+    /** Sites allowed to open pop-ups by themselves. */
+    val popupAllow = mutableListOf<String>()
+    /** Sites whose http:// address opens without the "Not secure" question. */
+    val httpAllow = mutableListOf<String>()
+    /** Site permissions you answered: "origin|what" -> true (Allow) / false (Block). */
+    val sitePerms = linkedMapOf<String, Boolean>()
 
     private fun file() = File(U.dataDir(), "settings.ini")
 
@@ -108,6 +127,12 @@ object Prefs {
         val h = host.removePrefix("www.")
         if (h.isEmpty()) return
         if (!allow.remove(h)) allow.add(h)
+    }
+
+    /** [host] or a site it belongs to is in [list] ("example.com" covers "www.example.com"). */
+    fun hostIn(list: List<String>, host: String): Boolean {
+        val h = host.removePrefix("www.")
+        return h.isNotEmpty() && list.any { h == it || h.endsWith(".$it") }
     }
 
     /** The phone's own accent colour (Material You), for the "system accent" swatch. */
@@ -227,12 +252,28 @@ object Prefs {
                     allow.addAll(v.split(',').map { it.trim() }.filter { it.isNotEmpty() })
                 }
                 "text_zoom" -> textZoom = (n ?: 100).coerceIn(50, 300)
+                "hide_bar" -> hideBar = v != "0"
+                "pull_refresh" -> pullRefresh = v != "0"
+                "swipe_tabs" -> swipeTabs = v != "0"
+                "dark_pages" -> darkPages = v != "0"
+                "force_zoom" -> forceZoom = v != "0"
+                "clean_links" -> cleanLinks = v != "0"
+                "https_first" -> httpsFirst = v != "0"
+                "reader_font" -> readerFont = if (v == "sans") "sans" else "serif"
+                "reader_size" -> readerSize = (n ?: 20).coerceIn(14, 32)
+                "cookie_mode" -> cookieMode = if (v == "all") "all" else "necessary"
+                "popup_allow" -> { popupAllow.clear(); popupAllow.addAll(v.split(',').map { it.trim() }.filter { it.isNotEmpty() }) }
+                "http_allow" -> { httpAllow.clear(); httpAllow.addAll(v.split(',').map { it.trim() }.filter { it.isNotEmpty() }) }
+                "site_perm" -> {
+                    val j = v.lastIndexOf('=')
+                    if (j > 0) sitePerms[v.substring(0, j)] = v.substring(j + 1) == "1"
+                }
             }
         }
     }
 
     fun save() {
-        val sb = StringBuilder("# Suppa Browser settings (Android)\n")
+        val sb = StringBuilder("# AndroidCraft settings (Android)\n")
         fun kv(k: String, v: Any) = sb.append(k).append('=').append(v).append('\n')
         fun b(x: Boolean) = if (x) 1 else 0
         kv("search", search)
@@ -265,6 +306,19 @@ object Prefs {
         colorsLight.forEach { kv("color_light", "${it.first}:${it.second}") }
         kv("allow", allow.joinToString(","))
         kv("text_zoom", textZoom)
+        kv("hide_bar", b(hideBar))
+        kv("pull_refresh", b(pullRefresh))
+        kv("swipe_tabs", b(swipeTabs))
+        kv("dark_pages", b(darkPages))
+        kv("force_zoom", b(forceZoom))
+        kv("clean_links", b(cleanLinks))
+        kv("https_first", b(httpsFirst))
+        kv("cookie_mode", cookieMode)
+        kv("reader_font", readerFont)
+        kv("reader_size", readerSize)
+        kv("popup_allow", popupAllow.joinToString(","))
+        kv("http_allow", httpAllow.joinToString(","))
+        sitePerms.forEach { (k, v) -> kv("site_perm", "$k=${b(v)}") }
         U.writeAtomic(file(), sb.toString())
     }
 }

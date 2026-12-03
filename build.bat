@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
-title Suppa Browser for Android - build
+title AndroidCraft - build
 cd /d "%~dp0"
 
 echo ============================================
-echo   Suppa Browser for Android - install tools and build
+echo   AndroidCraft - install tools and build
 echo ============================================
 echo.
 rem Everything this script installs goes to one folder (no administrator rights):
@@ -79,7 +79,7 @@ rem ---------------------------------------------------------------
 rem 4. Signing key + build
 rem ---------------------------------------------------------------
 rem The APK is signed with your own key. Keep it: Android only installs an
-rem update over Suppa when it is signed with the same key. Kept outside the
+rem update over AndroidCraft when it is signed with the same key. Kept outside the
 rem project (never commit it). Override with SUPPA_ANDROID_KEYSTORE.
 if not defined SUPPA_ANDROID_KEYSTORE set "SUPPA_ANDROID_KEYSTORE=%LOCALAPPDATA%\SuppaBrowser-android\suppa-release.jks"
 for %%f in ("%SUPPA_ANDROID_KEYSTORE%") do set "KDIR=%%~dpf"
@@ -102,12 +102,12 @@ if errorlevel 1 goto :fail
 
 set /p VER=<version.txt
 if not exist "dist" mkdir "dist"
-copy /y "app\build\outputs\apk\release\app-release.apk" "dist\Suppa-%VER%-android.apk" >nul
+copy /y "app\build\outputs\apk\release\app-release.apk" "dist\AndroidCraft-%VER%-android.apk" >nul
 if errorlevel 1 goto :fail
 echo.
-echo Done: dist\Suppa-%VER%-android.apk
+echo Done: dist\AndroidCraft-%VER%-android.apk
 echo Install it on a phone: copy it there and open it, or run
-echo   "%ANDROID_HOME%\platform-tools\adb.exe" install -r dist\Suppa-%VER%-android.apk
+echo   "%ANDROID_HOME%\platform-tools\adb.exe" install -r dist\AndroidCraft-%VER%-android.apk
 goto :end
 
 :done_tools

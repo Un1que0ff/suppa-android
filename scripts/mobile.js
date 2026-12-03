@@ -1,10 +1,12 @@
-// Suppa Browser for Android - the phone parts of the bar, after ui.js (same page,
+// AndroidCraft - the phone parts of the bar, after ui.js (same page,
 // same messages). Edit, then press "Update" in the browser.
 //
 // Extra messages to the browser:   tabs  tabs_menu {x, y}  hole {top, bottom}
 //                                  find {op: text|next|prev|close, text}
+//                                  typing {on}  suggest {text, seq}  suggest_open {url, tab}
+//                                  swipe_tab {d}  site_info
 // Extra messages from the browser: progress {p}  find {open}  find_result {i, n}
-//                                  sync {..., count, progress}
+//                                  sync {..., count, progress, secure}  suggest {seq, items}
 (function () {
   'use strict';
   const row2 = $('row2');
@@ -68,6 +70,120 @@
   addrEl.addEventListener('focus', () => document.body.classList.add('addr-focus'));
   addrEl.addEventListener('blur', () => document.body.classList.remove('addr-focus'));
 
+  // ---- site info: a lock (or a warning) in front of the address ----
+  const lock = document.createElement('button');
+  lock.id = 'lock';
+  lock.title = 'Site info';
+  $('addr-box').insertBefore(lock, addrEl);
+  lock.addEventListener('mousedown', (e) => e.preventDefault());
+  lock.onclick = () => post({ cmd: 'site_info' });
+  const LOCK = '<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg>';
+  const WARN = '<svg viewBox="0 0 16 16"><path d="M8 2.5 14 13H2z"/><path d="M8 6.5v3M8 11.2v.3"/></svg>';
+
+  // ---- suggestions while typing: tabs, bookmarks, history (all on the phone) ----
+  // The page steps aside while the field has the focus; the list takes its place.
+  const sug = document.createElement('div');
+  sug.id = 'sugg';
+  document.body.appendChild(sug);
+  let sugSeq = 0, sugT = 0, typing = false;
+  const ICONS = {
+    tab: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M2.5 6.5h11"/></svg>',
+    bm: '<svg viewBox="0 0 16 16"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>',
+    hist: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/></svg>',
+    clip: '<svg viewBox="0 0 16 16"><rect x="4" y="3" width="8" height="10.5" rx="1.2"/><path d="M6.2 3V2h3.6v1"/></svg>',
+  };
+  const KIND = { tab: 'Switch to tab', bm: 'Bookmark', clip: 'Link you copied' };
+  function placeSug() {
+    const r = $('row2').getBoundingClientRect();
+    if (document.body.classList.contains('nav-bottom')) { sug.style.top = '0'; sug.style.bottom = (innerHeight - r.top) + 'px'; }
+    else { sug.style.top = r.bottom + 'px'; sug.style.bottom = '0'; }
+  }
+  function askSug() {
+    clearTimeout(sugT);
+    // The field still shows this page's address: nothing typed yet (the copied link, most-used sites).
+    const text = addrEl.value === state.url ? '' : addrEl.value;
+    sugT = setTimeout(() => post({ cmd: 'suggest', text, seq: ++sugSeq }), 60);
+  }
+  function showSug(items) {
+    sug.textContent = '';
+    for (const it of items) {
+      const b = document.createElement('div');
+      b.className = 'sg';
+      const ic = document.createElement('span');
+      ic.className = 'ic';
+      if (it.i && /^https?:/.test(it.i) && it.k !== 'clip') {
+        const img = document.createElement('img');
+        img.src = it.i;
+        img.onerror = () => { ic.innerHTML = ICONS[it.k] || ICONS.hist; };
+        ic.appendChild(img);
+      } else ic.innerHTML = ICONS[it.k] || ICONS.hist;
+      const tx = document.createElement('span');
+      tx.className = 'tx';
+      const t1 = document.createElement('b');
+      t1.textContent = it.t || it.u;
+      const t2 = document.createElement('small');
+      const bare = it.u.replace(/^https?:\/\/(www\.)?/, '');
+      if (it.k === 'clip') t1.textContent = bare;
+      t2.textContent = it.k === 'clip' ? KIND.clip : (KIND[it.k] ? KIND[it.k] + ' · ' : '') + bare;
+      tx.append(t1, t2);
+      b.append(ic, tx);
+      if (it.k !== 'tab') {
+        // ↖: put the address in the field to edit it (like Chrome).
+        const up = document.createElement('button');
+        up.className = 'fill';
+        up.innerHTML = '<svg viewBox="0 0 16 16"><path d="M12 12 4.5 4.5M4.5 10V4.5H10"/></svg>';
+        up.addEventListener('click', (e) => { e.stopPropagation(); addrEl.value = it.u; addrEl.focus(); askSug(); });
+        b.appendChild(up);
+      }
+      b.addEventListener('click', () => {
+        post({ cmd: 'suggest_open', url: it.u, tab: it.k === 'tab' ? it.id : 0 });
+        addrEl.blur();
+      });
+      sug.appendChild(b);
+    }
+  }
+  sug.addEventListener('mousedown', (e) => e.preventDefault());
+  // Scrolling the list puts the keyboard away, so more of it can be seen.
+  sug.addEventListener('touchmove', () => { if (sug.scrollHeight > sug.clientHeight) addrEl.blur(); }, { passive: true });
+  addrEl.addEventListener('focus', () => {
+    typing = true;
+    post({ cmd: 'typing', on: true });
+    placeSug();
+    document.body.classList.add('suggesting');
+    askSug();
+  });
+  addrEl.addEventListener('blur', () => {
+    typing = false;
+    document.body.classList.remove('suggesting');
+    sug.textContent = '';
+    post({ cmd: 'typing', on: false });
+  });
+  addrEl.addEventListener('input', askSug);
+  window.addEventListener('resize', () => { if (typing) placeSug(); });
+
+  // ---- swipe on the address bar: sideways = previous / next tab, toward the page = tabs screen ----
+  let swipeOn = true, sw = null, swiped = false;
+  row2.addEventListener('touchstart', (e) => {
+    swiped = false;
+    sw = (!swipeOn || e.touches.length !== 1 || document.activeElement === addrEl || document.body.classList.contains('finding'))
+      ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }, { passive: true });
+  row2.addEventListener('touchmove', (e) => {
+    if (!sw || swiped) return;
+    const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+    const toPage = document.body.classList.contains('nav-bottom') ? -dy : dy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) {
+      swiped = true;
+      post({ cmd: 'swipe_tab', d: dx < 0 ? 1 : -1 });
+    } else if (toPage > 50 && toPage > 2 * Math.abs(dx)) {
+      swiped = true;
+      post({ cmd: 'tabs' });
+    }
+  }, { passive: true });
+  // A swipe is not a tap: the button or field under the finger does nothing.
+  row2.addEventListener('click', (e) => { if (swiped) { e.preventDefault(); e.stopPropagation(); swiped = false; } }, true);
+  row2.addEventListener('touchend', (e) => { if (swiped) e.preventDefault(); });
+
   // ---- where the page goes: the rectangle ui.js leaves free (#hole) ----
   let lastHole = '';
   function report() {
@@ -93,14 +209,21 @@
     if (m.type === 'init') {
       if (m.scale) setScale(m.scale);
       document.body.classList.toggle('nav-bottom', !!(m.pos && m.pos.nav === 'bottom'));
+      swipeOn = m.swipe !== false;
       lastHole = '';
       report();
     } else if (m.type === 'sync') {
       tb.querySelector('.count').textContent = m.count > 99 ? '∞' : String(m.count || 0);
       tb.title = (m.count || 0) + (m.inc ? ' incognito tabs' : ' tabs');
       if (typeof m.progress === 'number') progress(m.progress);
+      lock.hidden = !/^https?:/.test(m.url || '');
+      lock.classList.toggle('warn', !m.secure);
+      lock.innerHTML = m.secure ? LOCK : WARN;
+      lock.title = m.secure ? 'Connection is secure - site info' : 'Not secure - site info';
     } else if (m.type === 'keyboard_closed') {
       if (document.activeElement === addrEl || document.activeElement === fq) document.activeElement.blur();
+    } else if (m.type === 'suggest') {
+      if (typing && m.seq === sugSeq) showSug(m.items || []);
     } else if (m.type === 'progress') {
       progress(m.p);
     } else if (m.type === 'find') {

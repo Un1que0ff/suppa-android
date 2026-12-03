@@ -246,7 +246,7 @@ object Passwords {
     fun exportCsv() {
         Auth.require("Export saved passwords") { ok ->
             if (!ok) return@require
-            MainActivity.act.createDocument("Suppa passwords.csv", "text/csv") { uri ->
+            MainActivity.act.createDocument("AndroidCraft passwords.csv", "text/csv") { uri ->
                 uri ?: return@createDocument
                 fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
                 val sb = StringBuilder("name,url,username,password\n")
@@ -265,7 +265,7 @@ object Auth {
     fun require(reason: String, cb: (Boolean) -> Unit) {
         if (System.currentTimeMillis() < okUntil) { cb(true); return }
         val act = MainActivity.act
-        val b = BiometricPrompt.Builder(act).setTitle("Suppa").setSubtitle(reason)
+        val b = BiometricPrompt.Builder(act).setTitle("AndroidCraft").setSubtitle(reason)
         if (Build.VERSION.SDK_INT >= 30) {
             b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
         } else {

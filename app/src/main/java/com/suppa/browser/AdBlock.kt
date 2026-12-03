@@ -77,7 +77,7 @@ object AdBlock {
                 val c = URL(url).openConnection() as HttpURLConnection
                 c.connectTimeout = 15000
                 c.readTimeout = 30000
-                c.setRequestProperty("User-Agent", "Suppa/${U.version()}")
+                c.setRequestProperty("User-Agent", "AndroidCraft/${U.version()}")
                 if (c.responseCode == 200) {
                     val text = c.inputStream.bufferedReader().use { it.readText() }
                     if (text.length > 1000) {

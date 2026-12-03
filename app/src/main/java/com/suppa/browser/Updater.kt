@@ -9,8 +9,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Updates (updater.rs): once a day Suppa asks GitHub for the newest release
- * (only the version number is read). A release with Suppa-<version>-android.apk
+ * Updates (updater.rs): once a day AndroidCraft asks GitHub for the newest release
+ * (only the version number is read). A release with AndroidCraft-<version>-android.apk
  * can be installed with one tap; Android asks to confirm the install.
  */
 object Updater {
@@ -24,7 +24,7 @@ object Updater {
         c.connectTimeout = 10000
         c.readTimeout = 15000
         c.setRequestProperty("Accept", "application/vnd.github+json")
-        c.setRequestProperty("User-Agent", "Suppa/${U.version()}")
+        c.setRequestProperty("User-Agent", "AndroidCraft/${U.version()}")
         val r = if (c.responseCode == 200) JSONObject(c.inputStream.bufferedReader().use { it.readText() }) else null
         c.disconnect()
         r
@@ -57,18 +57,18 @@ object Updater {
                     (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") }
                 }
                 if (!U.newer(tag, U.version())) {
-                    if (manual) Popup.message("Suppa is up to date", "You have the newest version, ${U.version()}.")
+                    if (manual) Popup.message("AndroidCraft is up to date", "You have the newest version, ${U.version()}.")
                     return@ui
                 }
                 Bar.updateAvailable = true
                 Bar.postUpdate()
                 val notes = rel.optString("body").take(1200)
                 if (apk == null) {
-                    Popup.dialog("Suppa $tag is available", notes, listOf("Open the download page", "Later")) { i ->
+                    Popup.dialog("AndroidCraft $tag is available", notes, listOf("Open the download page", "Later")) { i ->
                         if (i == 0) Tabs.newTab(PAGE)
                     }
                 } else {
-                    Popup.dialog("Suppa $tag is available", notes, listOf("Update now", "Later")) { i ->
+                    Popup.dialog("AndroidCraft $tag is available", notes, listOf("Update now", "Later")) { i ->
                         if (i == 0) install(apk.optString("browser_download_url"), apk.optString("name"))
                     }
                 }
@@ -80,15 +80,15 @@ object Updater {
         val act = MainActivity.act
         if (!act.packageManager.canRequestPackageInstalls()) {
             Popup.dialog(
-                "Allow Suppa to install its update",
-                "Android asks once: turn on \"Allow from this source\" for Suppa, then come back and tap Update now again.",
+                "Allow AndroidCraft to install its update",
+                "Android asks once: turn on \"Allow from this source\" for AndroidCraft, then come back and tap Update now again.",
                 listOf("Open the setting", "Cancel"),
             ) { i ->
                 if (i == 0) act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}")))
             }
             return
         }
-        Popup.message("Downloading the update", "Suppa downloads $name and then asks Android to install it.")
+        Popup.message("Downloading the update", "AndroidCraft downloads $name and then asks Android to install it.")
         Downloads.internal(url, name) { uri ->
             if (uri == null) {
                 Popup.message("Update failed", "The download did not finish. Try again later.")
@@ -106,8 +106,8 @@ object Updater {
         U.bg {
             val rel = get("$API/tags/v$version") ?: get("$API/tags/$version")
             U.ui {
-                if (rel == null) Popup.message("What's new in Suppa $version", "The release notes could not be loaded.\n$PAGE")
-                else Popup.message("What's new in Suppa $version", rel.optString("body").take(2000).ifEmpty { "No notes for this version." })
+                if (rel == null) Popup.message("What's new in AndroidCraft $version", "The release notes could not be loaded.\n$PAGE")
+                else Popup.message("What's new in AndroidCraft $version", rel.optString("body").take(2000).ifEmpty { "No notes for this version." })
             }
         }
     }

@@ -1,10 +1,11 @@
-// Suppa Browser for Android - runs at the start of every web page (and frame).
-// Talks to Suppa through window.suppaPage, which only answers for this page's
+// AndroidCraft - runs at the start of every web page (and frame).
+// Talks to AndroidCraft through window.suppaPage, which only answers for this page's
 // own origin:
 //   -> {t:'hello'}                       <- {t:'css', css}  site-specific ad hiding
 //                                         <- {t:'pw_fill', items:[{user, pass}]}  saved passwords
-//   -> {t:'pw_submit', user, pass}       a sign-in form was sent (Suppa offers to save it)
+//   -> {t:'pw_submit', user, pass}       a sign-in form was sent (AndroidCraft offers to save it)
 //   <- {t:'blob', url, token, name}      -> {t:'blob_data', token, data, name}  download of a blob: link
+//   -> {t:'own_touch'}                   this touch is the page's own (no pull to reload)
 // Edit, then press Update in the browser.
 (function () {
   if (window.__suppaPage || !window.suppaPage || /^suppa\./.test(location.hostname)) return;
@@ -70,6 +71,85 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target && e.target.type === 'password') capture();
   }, true);
+
+  // ---- pull down to reload: only when the page itself does not use the touch ----
+  // (an inner list that is scrolled down, a map, a game, overscroll-behavior: none...)
+  if (window === window.top) {
+    var vetoed = false;
+    var scrolledUp = function (el) {
+      // (the body counts too: some sites scroll it instead of the page)
+      for (; el && el !== document.documentElement; el = el.parentElement) {
+        if (el.scrollTop > 0) {
+          var o = getComputedStyle(el).overflowY;
+          if (o === 'auto' || o === 'scroll' || o === 'overlay') return true;
+        }
+      }
+      return false;
+    };
+    var noPull = function () {
+      var r = document.documentElement, b = document.body;
+      var ob = function (el) { return el ? getComputedStyle(el).overscrollBehaviorY : ''; };
+      return ob(r) === 'none' || ob(r) === 'contain' || ob(b) === 'none' || ob(b) === 'contain';
+    };
+    window.addEventListener('touchstart', function (e) {
+      vetoed = false;
+      if (e.touches.length > 1 || scrolledUp(e.target) || noPull()) { vetoed = true; send({ t: 'own_touch' }); }
+    }, { capture: true, passive: true });
+    // After the page's own handlers (this one is added first, on window, bubbling: it runs last).
+    window.addEventListener('touchmove', function (e) {
+      if (!vetoed && e.defaultPrevented) { vetoed = true; send({ t: 'own_touch' }); }
+    }, { passive: true });
+  }
+
+  // ---- strong passwords for sign-up forms ----
+  function strongPassword() {
+    var sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '%$&#@!?*+-'];
+    var all = sets.join(''), out = [], r = new Uint32Array(16);
+    crypto.getRandomValues(r);
+    for (var i = 0; i < 16; i++) out.push((i < 4 ? sets[i] : all)[r[i] % (i < 4 ? sets[i].length : all.length)]);
+    for (var j = out.length - 1; j > 0; j--) { var k = r[j] % (j + 1); var t = out[j]; out[j] = out[k]; out[k] = t; }
+    return out.join('');
+  }
+  var chip = null, chipFor = null;
+  function hideChip() { if (chip) { chip.remove(); chip = null; chipFor = null; } }
+  function placeChip() {
+    if (!chip || !chipFor) return;
+    var r = chipFor.getBoundingClientRect();
+    chip.style.left = Math.max(4, r.left) + 'px';
+    chip.style.top = (r.bottom + 4) + 'px';
+  }
+  function isNewPassword(el) {
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'password') return false;
+    if (el.autocomplete === 'new-password') return true;
+    // Two password fields in one form (password + repeat) = signing up.
+    var f = el.form || document;
+    return f.querySelectorAll('input[type=password]').length >= 2 && !el.value;
+  }
+  document.addEventListener('focusin', function (e) {
+    var el = e.target;
+    hideChip();
+    if (!isNewPassword(el) || el.value) return;
+    var pw = strongPassword();
+    chip = document.createElement('div');
+    chip.textContent = '🔑  Use a strong password: ' + pw;
+    chipFor = el;
+    chip.style.cssText = 'all:initial;position:fixed;z-index:2147483647;' +
+      'max-width:calc(100vw - 8px);box-sizing:border-box;padding:9px 12px;border-radius:10px;background:#1f1f1f;color:#ececec;' +
+      'font:500 14px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    chip.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    chip.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      var f = el.form || document;
+      f.querySelectorAll('input[type=password]').forEach(function (p) { if (!p.value || p === el) setValue(p, pw); });
+      hideChip();
+    });
+    document.documentElement.appendChild(chip);
+    placeChip();
+  }, true);
+  document.addEventListener('focusout', function () { setTimeout(hideChip, 200); }, true);
+  // The field moves (the keyboard opens, the page scrolls): the offer moves with it.
+  window.addEventListener('scroll', placeChip, { passive: true });
+  window.addEventListener('resize', placeChip);
 
   // ---- downloads of blob: links ----
   function blobDownload(m) {

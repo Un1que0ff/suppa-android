@@ -39,7 +39,7 @@ android {
         }
     }
 
-    // The interface: the same scripts as Suppa for Windows and Linux (../shared),
+    // The interface: the same scripts as BrowserCraft for Windows and Linux (../shared),
     // plus the phone parts (../scripts).
     sourceSets {
         getByName("main") {

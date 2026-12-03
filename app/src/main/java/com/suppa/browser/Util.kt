@@ -24,7 +24,7 @@ object U {
     fun dataDir(): File = ctx.filesDir
 
     /** The user's own scripts folder (files here override the built-in ones,
-     *  like the scripts folder next to Suppa.exe):
+     *  like the scripts folder next to BrowserCraft.exe):
      *  Android/data/com.suppa.browser/files/scripts */
     fun scriptsDir(): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "scripts")
 
@@ -44,7 +44,7 @@ object U {
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
 
     fun log(msg: String) {
-        android.util.Log.i("Suppa", msg)
+        android.util.Log.i("AndroidCraft", msg)
         try {
             if (logFile.length() > 512 * 1024) logFile.writeText("")
             logFile.appendText("${stamp.format(Date())}  $msg\n")

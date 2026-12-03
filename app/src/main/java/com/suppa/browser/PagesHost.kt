@@ -8,7 +8,7 @@ import android.webkit.WebView
 import androidx.webkit.WebViewCompat
 import org.json.JSONObject
 
-/** Messages from Suppa's own pages: Settings, History, Downloads, start page (settings_page.rs + pages.rs). */
+/** Messages from AndroidCraft's own pages: Settings, History, Downloads, start page (settings_page.rs + pages.rs). */
 object PagesHost {
     fun engineVersion(): String = try {
         WebViewCompat.getCurrentWebViewPackage(U.ctx)?.versionName ?: ""
@@ -37,6 +37,14 @@ object PagesHost {
         "restore" to Prefs.restoreSession, "sleep" to 5, "discard" to Prefs.discardMinutes, "allow" to U.jarr(Prefs.allow),
         "extensions" to U.jarr(emptyList()), "version" to U.version(), "engine" to engineVersion(),
         "scripts" to U.scriptsDir().path, "data" to U.dataDir().path,
+        "hide_bar" to Prefs.hideBar, "pull_refresh" to Prefs.pullRefresh, "swipe_tabs" to Prefs.swipeTabs,
+        "dark_pages" to Prefs.darkPages, "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
+        "https_first" to Prefs.httpsFirst, "cookie_mode" to Prefs.cookieMode,
+        "popup_allow" to U.jarr(Prefs.popupAllow), "http_allow" to U.jarr(Prefs.httpAllow),
+        "site_perms" to U.jarr(Prefs.sitePerms.map { (k, v) ->
+            val i = k.lastIndexOf('|')
+            U.obj("key" to k, "site" to U.siteOf(k.substring(0, maxOf(i, 0))).ifEmpty { k }, "what" to k.substring(i + 1), "allow" to v)
+        }),
     ).toString()
 
     /** Every open Settings / History / Downloads page gets the new values (theme from the menu...). */
@@ -133,6 +141,17 @@ object PagesHost {
             "saved_bar" -> { Prefs.showSaved = b; theme = true }
             "discard" -> Prefs.discardMinutes = n.coerceIn(0, 1440)
             "allow_remove" -> { Prefs.allow.remove(text); content = true }
+            "hide_bar" -> { Prefs.hideBar = b; if (!b) MainActivity.act.showBar(false) }
+            "pull_refresh" -> Prefs.pullRefresh = b
+            "swipe_tabs" -> { Prefs.swipeTabs = b; theme = true }
+            "dark_pages" -> { Prefs.darkPages = b; Tabs.applySettings() }
+            "force_zoom" -> { Prefs.forceZoom = b; content = true }
+            "clean_links" -> Prefs.cleanLinks = b
+            "https_first" -> Prefs.httpsFirst = b
+            "cookie_mode" -> { Prefs.cookieMode = if (text == "all") "all" else "necessary"; content = true }
+            "popup_allow_remove" -> Prefs.popupAllow.remove(text)
+            "http_allow_remove" -> Prefs.httpAllow.remove(text)
+            "site_perm_remove" -> Prefs.sitePerms.remove(text)
             else -> return
         }
         Prefs.save()

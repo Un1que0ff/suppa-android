@@ -49,6 +49,8 @@ object Switcher {
 
     fun isOpen() = shown
 
+    fun ready() = ::view.isInitialized
+
     fun open() {
         if (shown) return
         Find.close()

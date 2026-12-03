@@ -6,8 +6,8 @@ import android.os.Bundle
 import android.os.Process
 
 /**
- * Restarts Suppa (Update, Restore): runs in its own small process, ends
- * Suppa's main process, then opens Suppa again with the same tabs.
+ * Restarts AndroidCraft (Update, Restore): runs in its own small process, ends
+ * AndroidCraft's main process, then opens AndroidCraft again with the same tabs.
  */
 class Restarter : Activity() {
     override fun onCreate(saved: Bundle?) {

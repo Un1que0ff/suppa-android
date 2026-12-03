@@ -1,4 +1,4 @@
-/* Suppa Browser - interface style. Edit, then press "Update" in the browser. */
+/* AndroidCraft - interface style. Edit, then press "Update" in the browser. */
 :root {
   /* dark theme (same palette as Aviatema Tools) */
   --bg: #161616; --panel: #1f1f1f; --field: #272727; --btn: #2e2e2e; --btn-hover: #3b3b3b;
@@ -138,7 +138,7 @@ body.tabs-below .gchip { margin: 3px 3px 0 0; }
 
 /* Window buttons (minimize / maximize / close): one rounded island in the
    interface colours, at the right end of the top row. (With no row at the top
-   Suppa draws the same island itself, floating over the page.) */
+   AndroidCraft draws the same island itself, floating over the page.) */
 #winctl {
   display: flex; flex: 0 0 auto; align-self: center; height: min(30px, calc(var(--row1) - 8px));
   margin: 0 8px 0 6px; overflow: hidden;

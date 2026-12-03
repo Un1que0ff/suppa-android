@@ -1,4 +1,4 @@
-﻿package com.suppa.browser
+package com.suppa.browser
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -16,7 +16,10 @@ import android.webkit.HttpAuthHandler
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
+import android.net.http.SslError
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebResourceError
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -28,6 +31,7 @@ import android.widget.FrameLayout
 import androidx.webkit.ProfileStore
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
@@ -46,6 +50,12 @@ class Tab(val id: Int, var url: String, val incognito: Boolean) {
     var desktop = false
     var thumb: ByteArray? = null
     var thumbVer = 0
+    /** Opened by a link from another app: Back with no page to go back to returns there. */
+    var fromApp = false
+    /** Never unloaded in the background (tab menu -> Keep this tab awake). */
+    var keepAwake = false
+    /** Reader mode is on for this page. */
+    var reader = false
     val scripts = mutableListOf<ScriptHandler>()
 }
 
@@ -109,6 +119,8 @@ object Tabs {
         active = i
         val t = tabs[i]
         t.lastActive = System.currentTimeMillis()
+        MainActivity.act.secure(t.incognito)
+        MainActivity.act.showBar(false)
         groups.firstOrNull { it.id == t.group }?.collapsed = false
         val v = t.view ?: createView(t).also { load(t, it) }
         if (v.parent !== container) {
@@ -176,6 +188,26 @@ object Tabs {
         activate(tabs.indexOf(keep))
     }
 
+    /** Swipe on the address bar: the next (+1) or previous (-1) tab of the same kind (normal / incognito). */
+    fun switchBy(d: Int) {
+        val cur = activeTab() ?: return
+        val same = tabs.filter { it.incognito == cur.incognito }
+        val i = same.indexOf(cur) + d
+        if (i !in same.indices) return
+        activate(tabs.indexOf(same[i]))
+    }
+
+    /** The closed tabs, newest first (≡ -> Recently closed). */
+    fun closedList(): List<Pair<String, String>> = closed.reversed().map { it.title.ifEmpty { U.siteOf(it.url) } to it.url }
+
+    /** Opens the [n]th of [closedList] again. */
+    fun reopenClosedAt(n: Int) {
+        val idx = closed.size - 1 - n
+        if (idx !in closed.indices) return
+        val c = closed.removeAt(idx)
+        newTab(c.url, true, c.incognito, c.index.coerceAtMost(tabs.size))
+    }
+
     fun reopenClosed() {
         val c = closed.removeLastOrNull() ?: return
         newTab(c.url, true, c.incognito, c.index.coerceAtMost(tabs.size))
@@ -212,7 +244,7 @@ object Tabs {
         t.url = url
         val v = t.view ?: createView(t)
         if (v.parent == null) activate(active)
-        v.loadUrl(url)
+        go(v, url)
         v.requestFocus()
         changed()
     }
@@ -229,7 +261,46 @@ object Tabs {
     // ---- WebViews ----------------------------------------------------------------------
 
     private fun load(t: Tab, v: WebView) {
-        if (t.url.isNotEmpty()) v.loadUrl(t.url) else v.loadUrl(Prefs.home)
+        go(v, t.url.ifEmpty { Prefs.home })
+    }
+
+    /** Opens [url] in [v]: tracking parts removed, an http:// site tried as https:// first. */
+    fun go(v: WebView, url0: String) {
+        val url = Links.clean(url0)
+        val up = Links.upgrade(url)
+        if (up != null) {
+            upgraded[v] = url
+            v.loadUrl(up)
+        } else {
+            v.loadUrl(url)
+        }
+    }
+
+    /** Views whose page is an http:// address tried as https:// (the http address). */
+    private val upgraded = java.util.concurrent.ConcurrentHashMap<WebView, String>()
+
+    /** The https:// try failed: the site has no secure version. Ask before opening it without. */
+    private fun askInsecure(view: WebView, httpUrl: String) {
+        upgraded.remove(view)
+        val t = tabOf(view) ?: return
+        U.ui {
+            Popup.dialog(
+                "${U.siteOf(httpUrl)} is not secure",
+                "This site has no secure (https) version. What you send or see there can be read or changed by others on the way (passwords, card numbers).",
+                listOf("Go back", "Open anyway"),
+            ) { i ->
+                if (i == 1) {
+                    Links.allowHttp(httpUrl)
+                    view.loadUrl(httpUrl)
+                } else if (view.canGoBack()) {
+                    view.goBack()
+                } else if (t.fromApp || t.openerId != 0) {
+                    closeTab(tabs.indexOf(t))
+                } else {
+                    view.loadUrl(Prefs.home)
+                }
+            }
+        }
     }
 
     private fun destroyView(t: Tab) {
@@ -253,11 +324,11 @@ object Tabs {
     }
 
     fun unloadBackground() {
-        tabs.filter { it !== activeTab() }.forEach { unload(it) }
+        tabs.filter { it !== activeTab() && !it.keepAwake }.forEach { unload(it) }
     }
 
     private fun trimLive() {
-        val live = tabs.filter { it.view != null && it !== activeTab() }.sortedBy { it.lastActive }
+        val live = tabs.filter { it.view != null && it !== activeTab() && !it.keepAwake }.sortedBy { it.lastActive }
         val extra = live.size - (MAX_LIVE - 1)
         if (extra > 0) live.take(extra).forEach { unload(it) }
     }
@@ -267,7 +338,7 @@ object Tabs {
         val limit = Prefs.discardMinutes
         if (limit > 0) {
             val now = System.currentTimeMillis()
-            tabs.filter { it !== activeTab() && it.view != null && now - it.lastActive > limit * 60_000L }.forEach { unload(it) }
+            tabs.filter { it !== activeTab() && !it.keepAwake && it.view != null && now - it.lastActive > limit * 60_000L }.forEach { unload(it) }
         }
         U.later(60_000) { sleepTick() }
     }
@@ -302,7 +373,7 @@ object Tabs {
     }
 
     fun userAgent(v: WebView, desktop: Boolean): String {
-        // Without "; wv" sites treat Suppa like Chrome (some refuse "WebViews").
+        // Without "; wv" sites treat AndroidCraft like Chrome (some refuse "WebViews").
         val ua = WebSettings.getDefaultUserAgent(v.context).replace("; wv)", ")").replace(Regex("Version/\\d+\\.\\d+ "), "")
         if (!desktop) return ua
         val chrome = Regex("Chrome/[\\d.]+").find(ua)?.value ?: "Chrome/130.0.0.0"
@@ -312,7 +383,7 @@ object Tabs {
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     fun createView(t: Tab): WebView {
         val act = MainActivity.act
-        val v = WebView(act)
+        val v = PageView(act)
         if (t.incognito && !useIncognitoProfile(v)) U.log("incognito tab shares cookies (WebView without profiles)")
         t.view = v
         v.setBackgroundColor(android.graphics.Color.parseColor(Prefs.color("bg")))
@@ -336,13 +407,14 @@ object Tabs {
             if (t.incognito) cacheMode = WebSettings.LOAD_NO_CACHE
             saveFormData = false
         }
+        applyDark(v)
         CookieManager.getInstance().setAcceptThirdPartyCookies(v, true)
         Bridge.attach(v) { view, host, text -> tabOf(view)?.let { PagesHost.onMessage(it, view, host, text) } }
         Content.attach(t, v)
         v.webViewClient = PageClient()
         v.webChromeClient = PageChrome()
         v.setDownloadListener { url, ua, cd, mime, _ -> Downloads.start(t, url, ua, cd, mime) }
-        // Long press on a link or image: Suppa's own menu.
+        // Long press on a link or image: AndroidCraft's own menu.
         v.setOnTouchListener { _, e ->
             if (e.actionMasked == MotionEvent.ACTION_DOWN) {
                 lastTouch[0] = e.x
@@ -361,7 +433,17 @@ object Tabs {
         for (t in tabs) {
             val v = t.view ?: continue
             v.settings.textZoom = Prefs.textZoom
+            applyDark(v)
             Content.attach(t, v)
+        }
+    }
+
+    /** Settings -> Browsing -> Dark websites: light pages drawn dark while the theme is dark. */
+    private fun applyDark(v: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) return
+        try {
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(v.settings, Prefs.darkPages && Prefs.dark)
+        } catch (_: Exception) {
         }
     }
 
@@ -377,7 +459,30 @@ object Tabs {
         override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
             val url = req.url.toString()
             val scheme = req.url.scheme?.lowercase() ?: ""
-            if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "data" || scheme == "blob") return false
+            if (scheme == "http" || scheme == "https") {
+                if (!req.isForMainFrame) return false
+                // An https:// try that the site sends back to http://: it has no secure version.
+                val tried = upgraded[view]
+                if (tried != null && scheme == "http" && req.isRedirect && U.siteOf(url) == U.siteOf(tried)) {
+                    view.stopLoading()
+                    askInsecure(view, url)
+                    return true
+                }
+                if (!req.isRedirect) upgraded.remove(view)
+                val cleaned = Links.clean(url)
+                val up = Links.upgrade(cleaned)
+                if (up != null) {
+                    upgraded[view] = cleaned
+                    view.loadUrl(up)
+                    return true
+                }
+                if (cleaned != url) {
+                    view.loadUrl(cleaned)
+                    return true
+                }
+                return false
+            }
+            if (scheme == "about" || scheme == "data" || scheme == "blob") return false
             // intent:, mailto:, tel:, market: ... -> the app that handles it
             try {
                 val intent = if (scheme == "intent") Intent.parseUri(url, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, req.url)
@@ -412,6 +517,8 @@ object Tabs {
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             val t = tabOf(view) ?: return
+            if (t === activeTab()) MainActivity.act.showBar(true)
+            t.reader = false
             pageUrl[view] = url
             t.url = url
             t.loading = true
@@ -422,6 +529,8 @@ object Tabs {
 
         override fun onPageFinished(view: WebView, url: String) {
             val t = tabOf(view) ?: return
+            if (t === activeTab()) Gestures.loaded()
+            if (url.startsWith("https:") && upgraded[view]?.let { U.siteOf(it) == U.siteOf(url) } == true) upgraded.remove(view)
             t.loading = false
             t.progress = 100
             if (url.startsWith("http")) t.url = url
@@ -452,6 +561,49 @@ object Tabs {
             changed()
         }
 
+        override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+            if (!req.isForMainFrame) return
+            if (tabOf(view) === activeTab()) Gestures.loaded()
+            // The https:// try of an http:// link could not connect: ask about the http:// page.
+            val tried = upgraded[view] ?: return
+            if (req.url.scheme == "https" && U.siteOf(req.url.toString()) == U.siteOf(tried)) {
+                val e = err.errorCode
+                if (e == ERROR_CONNECT || e == ERROR_FAILED_SSL_HANDSHAKE || e == ERROR_TIMEOUT || e == ERROR_UNKNOWN || e == ERROR_IO) askInsecure(view, tried)
+            }
+        }
+
+        /** A certificate problem (expired, wrong site, unknown issuer): like Chrome, a warning first. */
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, err: SslError) {
+            val tried = upgraded[view]
+            if (tried != null && U.siteOf(err.url) == U.siteOf(tried)) {
+                handler.cancel()
+                askInsecure(view, tried)
+                return
+            }
+            val site = U.siteOf(err.url).ifEmpty { err.url }
+            if (site in sslAllowed) { handler.proceed(); return }
+            val why = when (err.primaryError) {
+                SslError.SSL_EXPIRED -> "Its security certificate has expired."
+                SslError.SSL_IDMISMATCH -> "Its security certificate is for another site."
+                SslError.SSL_UNTRUSTED -> "Its security certificate is not from a trusted issuer."
+                SslError.SSL_NOTYETVALID -> "Its security certificate is not valid yet (is the phone's date right?)."
+                SslError.SSL_DATE_INVALID -> "Its security certificate has a wrong date (is the phone's date right?)."
+                else -> "Its security certificate has a problem."
+            }
+            Popup.dialog(
+                "Your connection to $site is not private",
+                "$why Someone may be trying to read or change what you send to it.",
+                listOf("Back to safety", "Continue anyway"),
+            ) { i ->
+                if (i == 1) {
+                    sslAllowed.add(site)
+                    handler.proceed()
+                } else {
+                    handler.cancel()
+                }
+            }
+        }
+
         override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {
             Popup.login(host) { user, pass -> if (user == null) handler.cancel() else handler.proceed(user, pass) }
         }
@@ -472,6 +624,9 @@ object Tabs {
         }
     }
 
+    /** Sites whose certificate problem you accepted (until AndroidCraft closes, like Chrome). */
+    private val sslAllowed = mutableSetOf<String>()
+
     /** The main-frame address of each view (read on the request thread). */
     private val pageUrl = java.util.concurrent.ConcurrentHashMap<WebView, String>()
 
@@ -491,7 +646,11 @@ object Tabs {
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             val opener = tabOf(view) ?: return false
-            if (!isUserGesture && !opener.loading) return false   // no pop-ups without a tap
+            // No pop-ups without a tap, unless you allowed them for the site.
+            if (!isUserGesture && !Prefs.hostIn(Prefs.popupAllow, U.hostOf(opener.url))) {
+                if (opener === activeTab()) popupBlocked(opener)
+                return false
+            }
             val t = Tab(nextId++, "", opener.incognito)
             t.openerId = opener.id
             val idx = tabs.indexOf(opener) + 1
@@ -512,6 +671,7 @@ object Tabs {
         private var customCb: CustomViewCallback? = null
 
         override fun onShowCustomView(v: View, cb: CustomViewCallback) {
+            MainActivity.act.showBar(false)
             custom = v
             customCb = cb
             MainActivity.act.showFullscreenView(v)
@@ -556,6 +716,24 @@ object Tabs {
         }
 
         override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    }
+
+    private var popupAskedAt = 0L
+
+    /** A site opened a pop-up by itself: a small question lets you allow them for that site. */
+    private fun popupBlocked(t: Tab) {
+        val now = System.currentTimeMillis()
+        if (now - popupAskedAt < 20_000 || Popup.isOpen()) return
+        popupAskedAt = now
+        val site = U.siteOf(t.url)
+        if (site.isEmpty()) return
+        Popup.dialog("Pop-up blocked", "$site tried to open a new tab by itself.", listOf("OK", "Always allow on $site")) { i ->
+            if (i == 1 && site !in Prefs.popupAllow) {
+                Prefs.popupAllow.add(site)
+                Prefs.save()
+                t.view?.reload()
+            }
+        }
     }
 
     // ---- thumbnails for the tab grid ------------------------------------------------------
@@ -761,6 +939,7 @@ object Tabs {
         }
         normal.forEachIndexed { i, t ->
             if (t.group != 0) sb.append("#tabgroup\t$i\t${t.group}\n")
+            if (t.keepAwake) sb.append("#tabawake\t$i\n")
             if (t.title.isNotEmpty()) sb.append("#tabtitle\t$i\t${t.title.replace('\t', ' ').replace('\n', ' ')}\n")
         }
         U.writeAtomic(sessionFile(), sb.toString())
@@ -774,7 +953,7 @@ object Tabs {
     }
 
     /** Start: the tabs from last time (only the selected one loads). */
-    fun restore(): Boolean {
+    fun restore(activateSaved: Boolean = true): Boolean {
         if (!Prefs.restoreSession) return false
         val text = U.readText(sessionFile()) ?: return false
         val lines = text.lines()
@@ -799,12 +978,14 @@ object Tabs {
                     val g = p[2].toIntOrNull()
                     if (i != null && g != null) tabs.getOrNull(i)?.group = g
                 }
+                "#tabawake" -> if (p.size == 2) p[1].toIntOrNull()?.let { tabs.getOrNull(it)?.keepAwake = true }
                 "#tabtitle" -> if (p.size >= 3) p[1].toIntOrNull()?.let { tabs.getOrNull(it)?.title = p.drop(2).joinToString(" ") }
             }
         }
         cleanupGroups()
         active = -1
-        activate(activeIdx.coerceIn(0, tabs.size - 1))
+        // Opening a link from another app: it becomes the active tab, the saved one waits.
+        if (activateSaved) activate(activeIdx.coerceIn(0, tabs.size - 1)) else active = activeIdx.coerceIn(0, tabs.size - 1)
         return true
     }
 }

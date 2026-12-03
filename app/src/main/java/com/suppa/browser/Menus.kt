@@ -21,6 +21,7 @@ object Menus {
         lastY = y
         val t = Tabs.activeTab()
         val v = t?.view
+        val web = t?.url?.startsWith("http") == true
         val upd = if (Bar.updateAvailable) "Update  ●  changes ready" else "Update (restart and reload scripts)"
         val items = mutableListOf(
             Item(1, "Forward").enabled(v?.canGoForward() == true),
@@ -35,12 +36,22 @@ object Menus {
             Item(8, "History"),
             Item(9, "Downloads"),
             Item.sep(),
+            Item.sub("Recently closed", recentlyClosed()),
+            Item.sep(),
             Item(10, "Find in page").enabled(v != null),
-            Item(11, "Share...").enabled(t?.url?.startsWith("http") == true),
+            Item(11, "Share...").enabled(web),
+            Item(35, "Reader mode").checked(t?.reader == true).enabled(web),
             Item(12, "Desktop site").checked(t?.desktop == true),
             Item.sub(
-                "Page",
+                "This page",
                 listOf(
+                    Item(36, "Site info and settings").enabled(web),
+                    Item(37, "Copy link").enabled(web),
+                    Item(38, "Add to home screen").enabled(web),
+                    Item(39, "Save page for offline").enabled(web),
+                    Item(45, "Open in app").enabled(web),
+                    Item(46, "Keep this tab awake").checked(t?.keepAwake == true).enabled(t != null),
+                    Item.sep(),
                     Item(30, "Text larger").key("${Prefs.textZoom}%"),
                     Item(31, "Text smaller"),
                     Item(32, "Text normal size"),
@@ -72,7 +83,7 @@ object Menus {
             ),
             Item(20, upd).hot(Bar.updateAvailable),
             Item(21, "Log"),
-            Item(22, "About Suppa"),
+            Item(22, "About AndroidCraft"),
             Item.sep(),
             Item(23, "Exit"),
         )
@@ -106,14 +117,30 @@ object Menus {
                 32 -> Commands.run("zoom_reset")
                 33 -> Commands.run("print")
                 34 -> Commands.run("devtools")
+                35 -> Commands.run("reader")
+                36 -> U.later(30) { Commands.run("site_info") }
+                37 -> Commands.run("copy_link")
+                38 -> U.later(30) { Commands.run("add_home") }
+                39 -> Commands.run("save_page")
+                45 -> Commands.run("open_in_app")
+                46 -> Commands.run("keep_awake")
                 40 -> Commands.run("backup")
                 41 -> Commands.run("restore")
                 42 -> Commands.run("import")
                 43 -> Commands.run("import_passwords")
                 44 -> Commands.run("export_passwords")
-                else -> runAdblock(id)
+                else -> {
+                    val k = id?.toInt() ?: return@show
+                    if (k in 200..299) Tabs.reopenClosedAt(k - 200) else runAdblock(id)
+                }
             }
         }
+    }
+
+    private fun recentlyClosed(): List<Item> {
+        val list = Tabs.closedList().take(10)
+        if (list.isEmpty()) return listOf(Item(0, "No closed tabs").enabled(false))
+        return list.mapIndexed { i, (title, url) -> Item(200L + i, title.take(60)).key(U.siteOf(url).take(24)) }
     }
 
     fun adblockItems(): List<Item> {
@@ -257,6 +284,8 @@ object Menus {
             Item(3, "Reload"),
             Item(4, "Duplicate"),
             Item.sep(),
+            Item(12, "Keep this tab awake").checked(t.keepAwake),
+            Item.sep(),
             Item(5, "Close tab"),
             Item(6, "Close other tabs").enabled(Tabs.tabs.count { it.incognito == t.incognito } > 1),
             Item(7, "Reopen closed tab").enabled(Tabs.hasClosed()),
@@ -278,6 +307,7 @@ object Menus {
                 8 -> Switcher.startRename(Tabs.addToNewGroup(i))
                 9 -> Tabs.removeFromGroup(i)
                 10 -> Tabs.ungroup(t.group)
+                12 -> { t.keepAwake = !t.keepAwake; Tabs.changed() }
                 11 -> {
                     val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t.url)
                     MainActivity.act.startActivity(Intent.createChooser(s, "Share"))
@@ -422,6 +452,6 @@ object Menus {
 
     fun copy(text: String) {
         val cm = MainActivity.act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Suppa", text))
+        cm.setPrimaryClip(ClipData.newPlainText("AndroidCraft", text))
     }
 }

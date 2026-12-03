@@ -1,4 +1,4 @@
-/* Suppa Browser for Android - the phone parts of the bar, on top of ui.css.
+/* AndroidCraft - the phone parts of the bar, on top of ui.css.
    Edit, then press "Update" in the browser. */
 
 /* No tab row and no window: the tabs are in their own screen (the tabs button). */
@@ -56,3 +56,34 @@ body.finding #findrow { display: flex; }
 
 /* Saved tabs row (Settings -> Layout), when it is turned on */
 .saved-item { height: calc(var(--row3) - 6px); padding: 0 8px; }
+
+/* Site info: a lock (or a warning) in front of the address */
+#lock {
+  flex: 0 0 auto; width: 30px; height: 100%; padding: 0; margin-left: 2px; border: none; background: transparent; color: var(--muted);
+  display: grid; place-items: center;
+}
+#lock[hidden], body.addr-focus #lock { display: none; }
+#lock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#lock.warn { color: #ff8a3c; }
+#lock:active { background: var(--btn-hover); }
+#lock:not([hidden]) + #addr { padding-left: 2px; }
+
+/* Suggestions while typing: where the page was */
+#sugg {
+  position: fixed; left: 0; right: 0; display: none; overflow-y: auto; background: var(--bg);
+  padding: 6px 0; overscroll-behavior: contain;
+}
+body.suggesting #sugg { display: block; }
+body.nav-bottom #sugg { display: none; }
+body.nav-bottom.suggesting #sugg { display: flex; flex-direction: column-reverse; }
+#sugg .sg { display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; min-height: 56px; }
+#sugg .sg:active { background: var(--btn); }
+#sugg .ic { flex: 0 0 24px; height: 24px; display: grid; place-items: center; color: var(--muted); }
+#sugg .ic img { width: 20px; height: 20px; border-radius: 4px; }
+#sugg .ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#sugg .tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#sugg .tx b, #sugg .tx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sugg .tx b { font-weight: 500; color: var(--fg); }
+#sugg .tx small { font-size: 9pt; color: var(--muted); }
+#sugg button.fill { flex: 0 0 40px; height: 40px; border: none; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; }
+#sugg button.fill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }

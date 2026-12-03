@@ -18,6 +18,13 @@ object Content {
     private var cached: String? = null
     private val listening = WeakHashMap<WebView, Boolean>()
 
+    /** Settings -> Browsing -> Zoom on every website: the page's "no zooming" is taken out. */
+    private const val FORCE_ZOOM = """(function(){if(window!==window.top)return;
+function fix(){document.querySelectorAll('meta[name=viewport]').forEach(function(m){var c=m.getAttribute('content')||'';
+var n=c.replace(/user-scalable\s*=\s*(no|0)/ig,'user-scalable=yes').replace(/maximum-scale\s*=\s*[\d.]+/ig,'maximum-scale=10');
+if(n!==c)m.setAttribute('content',n);});}
+document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load',fix);setTimeout(fix,3000);})();"""
+
     fun invalidate() {
         cached = null
         Tabs.applySettings()
@@ -27,7 +34,11 @@ object Content {
         cached?.let { return it }
         val sb = StringBuilder()
         sb.append(U.script("page.js") ?: "")
-        if (Prefs.autoCookies) sb.append("\n;").append(U.script("cookies.js") ?: "")
+        if (Prefs.autoCookies) {
+            sb.append("\n;window.__suppaCookieMode=${U.jsStr(Prefs.cookieMode)};")
+            sb.append(U.script("cookies.js") ?: "")
+        }
+        if (Prefs.forceZoom) sb.append("\n;").append(FORCE_ZOOM)
         if (Prefs.adblock) {
             sb.append("\n;").append(U.script("youtube.js") ?: "")
             val css = AdBlock.genericCss()
@@ -58,7 +69,7 @@ object Content {
             sb.append("\n;(function(){var M=${U.jarr(matches)};")
             sb.append("if(M.length&&!M.some(function(r){return new RegExp(r).test(location.href);}))return;try{\n")
             sb.append(code)
-            sb.append("\n}catch(e){console.error('Suppa user script ${f.name}:',e);}})();")
+            sb.append("\n}catch(e){console.error('AndroidCraft user script ${f.name}:',e);}})();")
         }
         return sb.toString()
     }
@@ -96,6 +107,8 @@ object Content {
                 "pw_submit" -> if (Prefs.savePasswords && !tab.incognito && originStr.startsWith("http")) {
                     Passwords.offerSave(originStr, view.url ?: originStr, m.optString("user"), m.optString("pass"))
                 }
+                "own_touch" -> if (isMain) Gestures.veto()
+                "reader" -> if (isMain) Reader.onMessage(tab, m)
                 "blob_data" -> Downloads.blobData(m.optString("token"), m.optString("data"), m.optString("name"))
             }
         }

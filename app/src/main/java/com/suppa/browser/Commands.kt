@@ -13,7 +13,7 @@ object Commands {
     const val HISTORY_URL = "https://suppa.history/"
     const val DOWNLOADS_URL = "https://suppa.downloads/"
 
-    /** Opens one of Suppa's pages: switches to it if it is open already. */
+    /** Opens one of AndroidCraft's pages: switches to it if it is open already. */
     fun openPage(url: String) {
         val host = U.hostOf(url)
         val i = Tabs.tabs.indexOfFirst { U.hostOf(it.url) == host && !it.incognito }
@@ -49,10 +49,17 @@ object Commands {
             "fullscreen" -> act.toggleFullscreen()
             "find" -> Find.open()
             "share" -> if (t != null && t.url.startsWith("http")) {
-                val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t.url).putExtra(Intent.EXTRA_SUBJECT, t.title)
+                val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Links.clean(t.url)).putExtra(Intent.EXTRA_SUBJECT, t.title)
                 act.startActivity(Intent.createChooser(i, "Share"))
             }
             "desktop" -> if (t != null) Tabs.setDesktop(t, !t.desktop)
+            "reader" -> Reader.toggle(t)
+            "add_home" -> PageTools.addToHome(t)
+            "save_page" -> PageTools.savePage(t)
+            "open_in_app" -> PageTools.openInApp(t)
+            "copy_link" -> PageTools.copyLink(t)
+            "site_info" -> PageTools.siteInfo(t)
+            "keep_awake" -> if (t != null) { t.keepAwake = !t.keepAwake; Tabs.changed() }
             "zoom_in" -> setZoom(Prefs.textZoom + 10)
             "zoom_out" -> setZoom(Prefs.textZoom - 10)
             "zoom_reset" -> setZoom(100)
@@ -69,7 +76,7 @@ object Commands {
             "check_update" -> Updater.check(manual = true)
             "whats_new" -> Updater.whatsNew(U.version())
             "about" -> Popup.message(
-                "Suppa Browser ${U.version()}",
+                "AndroidCraft ${U.version()}",
                 "A small, fast, private browser with a built-in ad blocker, tab groups, saved tabs and your own interface.\n" +
                     "Engine: Android System WebView ${PagesHost.engineVersion()}\nhttps://github.com/Un1que0ff/suppa-android",
             )
@@ -90,7 +97,7 @@ object Commands {
                         "A file there (ui.css, menu.html, filters/*.txt, userscripts/*.js...) replaces the built-in one. " +
                         "Copy them there with a USB cable or a file manager, then press Update in the menu."
                 } else {
-                    "Settings, saved tabs, history and passwords are kept in Suppa's private storage. Use Settings -> Backup and import to copy them."
+                    "Settings, saved tabs, history and passwords are kept in AndroidCraft's private storage. Use Settings -> Backup and import to copy them."
                 },
             )
             "copy_scripts" -> { Scripts.copyDefaults(); run("open_scripts") }
@@ -104,7 +111,7 @@ object Commands {
             "make_default" -> act.makeDefault()
             "show_dl" -> { Prefs.dlButton = !Prefs.dlButton; Prefs.save(); Downloads.syncBar() }
             "show_saved" -> PagesHost.set("saved_bar", !Prefs.showSaved)
-            "store", "load_unpacked" -> Popup.message("Extensions", "Chrome extensions are not available in Suppa for Android (Android's WebView has no extension support).")
+            "store", "load_unpacked" -> Popup.message("Extensions", "Chrome extensions are not available in AndroidCraft (Android's WebView has no extension support).")
         }
     }
 
@@ -126,7 +133,7 @@ object Commands {
 
     private fun print(v: WebView, title: String) {
         val pm = MainActivity.act.getSystemService(Context.PRINT_SERVICE) as PrintManager
-        val name = title.ifEmpty { "Suppa page" }
+        val name = title.ifEmpty { "AndroidCraft page" }
         pm.print(name, v.createPrintDocumentAdapter(name), PrintAttributes.Builder().build())
     }
 }
@@ -137,6 +144,7 @@ object Find {
 
     fun open() {
         open = true
+        MainActivity.act.showBar(false)
         Bar.post(U.obj("type" to "find", "open" to true))
         Tabs.activeView()?.setFindListener { i, n, done ->
             if (done) Bar.post(U.obj("type" to "find_result", "i" to (if (n == 0) 0 else i + 1), "n" to n))
@@ -167,7 +175,7 @@ object Find {
 object Scripts {
     private val DEFAULTS = listOf(
         "ui.html", "ui.css", "ui.js", "mobile.css", "mobile.js", "menu.html", "tabs.html", "settings.html",
-        "newtab.html", "history.html", "downloads.html", "cookies.js", "youtube.js", "page.js", "README.txt",
+        "newtab.html", "history.html", "downloads.html", "cookies.js", "youtube.js", "page.js", "reader.js", "README.txt",
         "filters/my-filters.txt", "userscripts/_example.js",
     )
 
