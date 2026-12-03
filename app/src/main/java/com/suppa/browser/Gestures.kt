@@ -50,6 +50,11 @@ object Gestures {
     private var touching = false
     private var lastTouch = 0L
     private var scrollSum = 0
+    private var downRawX = 0f
+    private var downRawY = 0f
+    private var multi = false
+    /** Scrolling after you let go (a fling), one way so far. */
+    private var flingSum = 0
     lateinit var indicator: PullIndicator
 
     private fun slop() = ViewConfiguration.get(MainActivity.act).scaledTouchSlop
@@ -74,13 +79,17 @@ object Gestures {
                 touching = true
                 downX = e.x
                 downY = e.y
+                downRawX = e.rawX
+                downRawY = e.rawY
+                multi = false
+                flingSum = 0
                 downAt = System.currentTimeMillis()
                 atTop = !v.canScrollVertically(-1)
                 pulling = false
                 pull = 0f
                 scrollSum = 0
             }
-            MotionEvent.ACTION_POINTER_DOWN -> if (pulling) cancelPull() else atTop = false
+            MotionEvent.ACTION_POINTER_DOWN -> { multi = true; if (pulling) cancelPull() else atTop = false }
             MotionEvent.ACTION_MOVE -> {
                 val dy = e.y - downY
                 val dx = e.x - downX
@@ -100,6 +109,7 @@ object Gestures {
             }
             MotionEvent.ACTION_UP -> {
                 touching = false
+                if (!pulling) barAfterSwipe(v, e)
                 if (pulling) {
                     pulling = false
                     if (pull > U.dp(PullIndicator.TRIGGER_DP).toFloat()) {
@@ -122,14 +132,35 @@ object Gestures {
         indicator.retract()
     }
 
-    /** The page scrolled: the address bar follows (down hides it, up brings it back). */
+    /** You let go: swiped up (the page went down) hides the bar, swiped down brings it back. */
+    private fun barAfterSwipe(v: WebView, e: MotionEvent) {
+        val act = MainActivity.act
+        if (multi) return
+        val fy = e.rawY - downRawY
+        val fx = e.rawX - downRawX
+        if (abs(fy) < U.dp(24f) || abs(fy) < 1.5f * abs(fx)) return
+        val canScroll = v.canScrollVertically(1) || v.canScrollVertically(-1)
+        if (fy < 0) {
+            // The page scrolled down, or it can't scroll at all (the bar is the only thing to move).
+            if (scrollSum > 0 || (!canScroll && vetoAt < downAt)) act.hideBar()
+        } else {
+            if (scrollSum < 0 || !v.canScrollVertically(-1) || (!canScroll && vetoAt < downAt)) act.showBar(true)
+        }
+    }
+
+    /** The page scrolled: the bar waits while your finger is down; a fling far enough one way moves it. */
     fun onScroll(v: WebView, y: Int, dy: Int) {
         if (Tabs.activeView() !== v || dy == 0) return
         val act = MainActivity.act
+        if (touching) { scrollSum += dy; return }
         if (y <= 0) { act.showBar(true); return }
-        // Only scrolling you do (a finger or its fling), not the page moving by itself.
-        if (!touching && System.currentTimeMillis() - lastTouch > 2500) return
-        act.scrollBar(dy)
+        // Only your fling, not the page moving by itself.
+        if (System.currentTimeMillis() - lastTouch > 2500) return
+        if ((dy > 0) != (flingSum > 0)) flingSum = 0
+        flingSum += dy
+        val need = U.dp(48f)
+        if (flingSum > need && act.barShown()) act.hideBar()
+        else if (flingSum < -need && !act.barShown()) act.showBar(true)
     }
 
     fun isTouching() = touching

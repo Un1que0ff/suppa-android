@@ -154,7 +154,7 @@ object PagesHost {
             "saved_bar" -> { Prefs.showSaved = b; theme = true }
             "discard" -> Prefs.discardMinutes = n.coerceIn(0, 1440)
             "allow_remove" -> { Prefs.allow.remove(text); content = true }
-            "hide_bar" -> { Prefs.hideBar = b; if (!b) MainActivity.act.showBar(false) }
+            "hide_bar" -> { Prefs.hideBar = b; MainActivity.act.barSettingChanged() }
             "pull_refresh" -> Prefs.pullRefresh = b
             "search_suggest" -> Prefs.searchSuggest = b
             "swipe_tabs" -> { Prefs.swipeTabs = b; theme = true }
