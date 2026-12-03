@@ -67,6 +67,8 @@ body.finding #findrow { display: flex; }
 #lock.warn { color: #ff8a3c; }
 #lock:active { background: var(--btn-hover); }
 #lock:not([hidden]) + #addr { padding-left: 2px; }
+/* Typing: the lock is gone, so the text gets its normal space from the outline again. */
+body.addr-focus #addr-box:focus-within #addr { padding-left: 14px; }
 
 /* Suggestions while typing: where the page was */
 #sugg {
