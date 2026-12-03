@@ -1,0 +1,114 @@
+# Builds the AndroidCraft APK and publishes it as a GitHub release
+#   AndroidCraft-<version>-android.apk   (the in-app updater looks for an .apk)
+#
+# Start it from the Actions tab: "Release" -> Run workflow (it tags the commit
+# v<version> from version.txt), or by pushing a tag  v<version>  yourself.
+# Every other push only builds the APK and keeps it as a download on the run
+# (Actions -> the run -> Artifacts), so you can test it before releasing.
+#
+# Signing: Android installs an update only when it is signed with the same key
+# as the installed app. Put your key (the one build.bat made, by default
+# %LOCALAPPDATA%\SuppaBrowser-android\suppa-release.jks) in the repository's
+# Settings -> Secrets and variables -> Actions:
+#   ANDROID_KEYSTORE_BASE64   the .jks file in base64
+#                             (PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("suppa-release.jks")) | Set-Clipboard)
+#   ANDROID_KEY_PASSWORD      the password=... line of suppa-release.jks.properties
+# Without them a release is not published (test builds then use a throw-away key).
+name: Release
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: v
+        run: echo "version=$(tr -d '[:space:]' < version.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Is this a release?
+        id: rel
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ startsWith(github.ref, 'refs/tags/v') }}" = "true" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ startsWith(github.ref, 'refs/tags/v') }}" = "true" ] && [ "${GITHUB_REF_NAME#v}" != "${{ steps.v.outputs.version }}" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version.txt (${{ steps.v.outputs.version }})"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0 platform-tools"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SUPPA_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SUPPA_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Signing with your release key."
+          elif [ "${{ steps.rel.outputs.publish }}" = "true" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD secrets (see the top of .github/workflows/release.yml). A release signed with another key could not update AndroidCraft on phones."
+            exit 1
+          else
+            echo "::warning::No signing key secrets: this test build uses a throw-away key (install it only after uninstalling AndroidCraft)."
+          fi
+
+      - name: Build the APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Name it
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/AndroidCraft-${{ steps.v.outputs.version }}-android.apk"
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: AndroidCraft-${{ steps.v.outputs.version }}-android
+          path: dist/*.apk
+
+      - name: Publish the release
+        if: steps.rel.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          notes="docs/release-notes/$V.md"
+          if [ -f "$notes" ]; then args=(--notes-file "$notes"); else args=(--generate-notes); fi
+          if gh release view "v$V" >/dev/null 2>&1; then
+            # Already released: replace the APK (a re-run after a fix).
+            gh release upload "v$V" dist/*.apk --clobber
+          else
+            gh release create "v$V" dist/*.apk --title "AndroidCraft $V" --target "$GITHUB_SHA" "${args[@]}"
+          fi
