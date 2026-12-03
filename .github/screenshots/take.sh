@@ -7,8 +7,12 @@ set -u
 OUT=out
 mkdir -p $OUT/debug
 PKG=com.suppa.browser
-shot() { sleep "${2:-3}"; adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
-dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml "$OUT/debug/u.xml" >/dev/null 2>&1; }
+# Every adb call has a time limit, and the script ends as soon as the emulator is gone
+# (an adb call waiting for a device that crashed would wait forever).
+a() { timeout "${T:-40}" adb "$@"; }
+alive() { [ "$(timeout 10 adb get-state 2>/dev/null)" = device ] || { echo "emulator is gone - stopping"; exit 0; }; }
+shot() { sleep "${2:-3}"; alive; a exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+dump() { alive; a shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; a pull /sdcard/u.xml "$OUT/debug/u.xml" >/dev/null 2>&1; }
 # Taps the first element whose text or description contains $1 (case-insensitive).
 tap() {
   dump
@@ -17,26 +21,26 @@ tap() {
   if [ -z "$xy" ]; then
     echo "not found: $1"
     cp "$OUT/debug/u.xml" "$OUT/debug/missing-$(echo "$1" | tr -c 'a-zA-Z0-9' _).xml"
-    adb exec-out screencap -p > "$OUT/debug/missing-$(echo "$1" | tr -c 'a-zA-Z0-9' _).png"
+    a exec-out screencap -p > "$OUT/debug/missing-$(echo "$1" | tr -c 'a-zA-Z0-9' _).png"
     return 1
   fi
-  adb shell input tap $xy
+  a shell input tap $xy
   sleep "${2:-2}"
 }
-open_url() { adb shell am start -a android.intent.action.VIEW -d "$1" -n $PKG/.MainActivity >/dev/null; sleep "${2:-8}"; }
+open_url() { alive; a shell am start -a android.intent.action.VIEW -d "$1" -n $PKG/.MainActivity >/dev/null; sleep "${2:-8}"; }
 
-adb shell settings put global window_animation_scale 0
-adb shell settings put global transition_animation_scale 0
-adb shell settings put global animator_duration_scale 0
-adb shell cmd uimode night yes
-adb install -r app.apk
-adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+a shell settings put global window_animation_scale 0
+a shell settings put global transition_animation_scale 0
+a shell settings put global animator_duration_scale 0
+a shell cmd uimode night yes
+T=180 a install -r app.apk
+a shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
 # First start: the start page (and the "default browser?" question, answered).
-adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
+a shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 12
 shot first-start 1
-tap "Don't ask again" 2 || adb shell input keyevent KEYCODE_BACK
+tap "Don't ask again" 2 || a shell input keyevent KEYCODE_BACK
 shot start 2
 
 # A few pages in tabs.
@@ -48,20 +52,15 @@ shot page 2
 
 # The ≡ menu.
 tap "Menu" 2 && shot menu 1
-adb shell input keyevent KEYCODE_BACK; sleep 1
+a shell input keyevent KEYCODE_BACK; sleep 1
 
 # The tabs screen (the tabs button says how many tabs are open).
-tap "Tabs" 3 && shot tabs 1
-adb shell input keyevent KEYCODE_BACK; sleep 2
+tap " tabs" 3 && shot tabs 1
+a shell input keyevent KEYCODE_BACK; sleep 2
 
 # Reader mode, from the menu.
 tap "Menu" 2 && tap "Reader mode" 4 && shot reader 1
-adb shell input keyevent KEYCODE_BACK; sleep 2
-
-# Google with "Web only".
-open_url "https://www.google.com/search?q=android+browser" 12
-tap "Accept all" 4 || tap "Reject all" 4 || true
-shot google 4
+a shell input keyevent KEYCODE_BACK; sleep 2
 
 # A PDF in the tab.
 open_url "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" 15
@@ -73,7 +72,12 @@ shot settings 1
 tap "Privacy" 3 && shot settings-privacy 1
 tap "Browsing" 3 && shot settings-browsing 1
 
+# Google with "Web only".
+open_url "https://www.google.com/search?q=android+browser" 12
+tap "Accept all" 4 || tap "Reject all" 4 || true
+shot google 4
+
 # The log, for problems on the device.
-adb logcat -d > "$OUT/debug/logcat.txt" 2>/dev/null || true
-adb shell run-as $PKG cat files/suppa.log > "$OUT/debug/app.log" 2>/dev/null || true
+alive
+a logcat -d > "$OUT/debug/logcat.txt" 2>/dev/null || true
 ls -la $OUT
