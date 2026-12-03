@@ -23,70 +23,104 @@ object Menus {
         val v = t?.view
         val web = t?.url?.startsWith("http") == true
         val upd = if (Bar.updateAvailable) "Update  ●  changes ready" else "Update (restart and reload scripts)"
+        val saved = web && Saved.contains(t?.url ?: "")
+        // Grouped like BrowserCraft's ≡ menu: tabs, your stuff, this page,
+        // ad blocker, look, settings, help. The page's buttons are a row on top.
         val items = mutableListOf(
-            Item(1, "Forward").enabled(v?.canGoForward() == true),
-            Item(2, "Reload"),
+            Item.row(
+                listOf(
+                    RowButton(1, "forward", "Forward", v?.canGoForward() == true),
+                    RowButton(60, "star", if (saved) "Remove bookmark" else "Bookmark this page", web, saved),
+                    RowButton(11, "share", "Share...", web),
+                    RowButton(36, "info", "Site info and settings", web),
+                    RowButton(2, "reopen", "Reload"),
+                ),
+            ),
+            Item(3, "New tab").glyph("newtab"),
+            Item(4, "New incognito tab").glyph("incognito"),
+            Item(5, "Reopen closed tab").glyph("reopen").enabled(Tabs.hasClosed()),
+            Item(6, "Tabs (${Tabs.tabs.size})").glyph("grid"),
             Item.sep(),
-            Item(3, "New tab"),
-            Item(4, "New incognito tab"),
-            Item(5, "Reopen closed tab").enabled(Tabs.hasClosed()),
-            Item(6, "Tabs (${Tabs.tabs.size})"),
+            Item(7, "Bookmarks").glyph("bookmark"),
+            Item(8, "History").glyph("history"),
+            Item(9, "Downloads").glyph("downloads"),
+            Item(61, "Passwords").glyph("key"),
+            Item(62, "Addresses and payments").glyph("card"),
+            Item.sub("Recently closed", recentlyClosed()).glyph("list"),
             Item.sep(),
-            Item(7, "Bookmarks"),
-            Item(8, "History"),
-            Item(9, "Downloads"),
-            Item.sep(),
-            Item.sub("Recently closed", recentlyClosed()),
-            Item.sep(),
-            Item(10, "Find in page").enabled(v != null),
-            Item(11, "Share...").enabled(web),
-            Item(35, "Reader mode").checked(t?.reader == true).enabled(web),
-            Item(12, "Desktop site").checked(t?.desktop == true),
             Item.sub(
                 "This page",
                 listOf(
-                    Item(36, "Site info and settings").enabled(web),
-                    Item(37, "Copy link").enabled(web),
-                    Item(38, "Add to home screen").enabled(web),
-                    Item(39, "Save page for offline").enabled(web),
-                    Item(45, "Open in app").enabled(web),
-                    Item(46, "Keep this tab awake").checked(t?.keepAwake == true).enabled(t != null),
+                    Item(37, "Copy link").glyph("link").enabled(web),
+                    Item(38, "Add to home screen").glyph("home").enabled(web),
+                    Item(39, "Save page for offline").glyph("downloads").enabled(web),
+                    Item(45, "Open in app").glyph("phone").enabled(web),
+                    Item(46, "Keep this tab awake").glyph("sun").checked(t?.keepAwake == true).enabled(t != null),
                     Item.sep(),
-                    Item(30, "Text larger").key("${Prefs.textZoom}%"),
-                    Item(31, "Text smaller"),
-                    Item(32, "Text normal size"),
+                    Item(30, "Text larger").glyph("zoomin").key("${Prefs.textZoom}%"),
+                    Item(31, "Text smaller").glyph("zoomout"),
+                    Item(32, "Text normal size").glyph("zoomreset"),
                     Item.sep(),
-                    Item(33, "Print..."),
-                    Item(34, "Developer tools"),
+                    Item(33, "Print...").glyph("print"),
+                    Item(34, "Developer tools").glyph("tool"),
                 ),
-            ),
-            Item.sub("Ad blocker - ${t?.blocked ?: 0} blocked", adblockItems()),
-            Item(13, "Full screen"),
-            Item(14, "Task manager"),
-            Item(15, "Sleep background tabs now"),
+            ).glyph("page"),
+            Item(10, "Find in page").glyph("search").enabled(v != null),
+            Item(35, "Reader mode").glyph("reader").checked(t?.reader == true).enabled(web),
+            Item(12, "Desktop site").glyph("desktop").checked(t?.desktop == true),
+            Item(13, "Full screen").glyph("fullscreen"),
             Item.sep(),
-            Item(16, if (Prefs.dark) "Light theme" else "Dark theme"),
-            Item(17, "Show download button").checked(Prefs.dlButton),
+            Item.sub("Ad blocker - ${t?.blocked ?: 0} blocked", adblockItems()).glyph("shield"),
             Item.sep(),
-            Item(18, "Settings"),
-            Item(19, "Check for updates"),
+            Item.sub(
+                "Look and toolbar",
+                listOf(
+                    Item(16, if (Prefs.dark) "Switch to light theme" else "Switch to dark theme").glyph(if (Prefs.dark) "sun" else "moon"),
+                    Item.sep(),
+                    Item(17, "Show download button").glyph("downloads").checked(Prefs.dlButton),
+                    Item.sep(),
+                    Item(18, "More in Settings...").glyph("settings"),
+                ),
+            ).glyph("palette"),
+            Item(18, "Settings").glyph("settings"),
             Item.sub(
                 "Backup and import",
                 listOf(
-                    Item(40, "Back up..."),
-                    Item(41, "Restore from a backup..."),
+                    Item(40, "Back up...").glyph("archive"),
+                    Item(41, "Restore from a backup...").glyph("reopen"),
                     Item.sep(),
-                    Item(42, "Import bookmarks (.html file)..."),
-                    Item(43, "Import passwords (.csv file)..."),
-                    Item(44, "Export passwords..."),
+                    Item(42, "Import bookmarks (.html file)...").glyph("bookmark"),
+                    Item(43, "Import passwords (.csv file)...").glyph("key"),
+                    Item(44, "Export passwords...").glyph("key"),
                 ),
-            ),
-            Item(20, upd).hot(Bar.updateAvailable),
-            Item(21, "Log"),
-            Item(22, "About AndroidCraft"),
+            ).glyph("archive"),
+            Item(19, "Check for updates").glyph("update"),
+            Item.sub(
+                "Help and feedback",
+                listOf(
+                    Item(63, "What's new").glyph("sparkle"),
+                    Item.sep(),
+                    Item(64, "Want a new feature? Write me").glyph("bulb"),
+                    Item(65, "Report a bug").glyph("bug"),
+                    Item.sep(),
+                    Item(22, "About AndroidCraft").glyph("info"),
+                ),
+            ).glyph("help"),
+            Item.sub(
+                "Advanced",
+                listOf(
+                    Item(20, upd).glyph("reopen").hot(Bar.updateAvailable),
+                    Item(14, "Task manager").glyph("activity"),
+                    Item(15, "Sleep background tabs now").glyph("moon"),
+                    Item.sep(),
+                    Item(21, "Log").glyph("list"),
+                ),
+            ).glyph("wrench"),
             Item.sep(),
-            Item(23, "Exit"),
-        ).let { if (Prefs.showDonate) it + listOf(Item.sep(), Item(24, "Buy me a coffee")) else it }
+            Item(23, "Exit").glyph("exit"),
+        ).let { if (Prefs.showDonate) it + listOf(Item.sep(), Item(24, "Buy me a coffee").glyph("coffee")) else it }.toMutableList()
+        // An update is ready: first in the menu, as in BrowserCraft.
+        if (Bar.updateAvailable) items.addAll(1, listOf(Item(20, upd).glyph("update").hot(true), Item.sep()))
         Popup.show("main", items, x, y) { id ->
             when (id?.toInt()) {
                 1 -> Commands.run("forward")
@@ -125,6 +159,12 @@ object Menus {
                 39 -> Commands.run("save_page")
                 45 -> Commands.run("open_in_app")
                 46 -> Commands.run("keep_awake")
+                60 -> Commands.run("add_bookmark")
+                61 -> Commands.run("passwords")
+                62 -> Commands.run("autofill")
+                63 -> Commands.run("whats_new")
+                64 -> Commands.run("feature")
+                65 -> Commands.run("bug")
                 40 -> Commands.run("backup")
                 41 -> Commands.run("restore")
                 42 -> Commands.run("import")
@@ -151,12 +191,12 @@ object Menus {
         val items = mutableListOf(
             Item(0, status).enabled(false),
             Item.sep(),
-            Item(50, "Ad blocker enabled").checked(Prefs.adblock),
+            Item(50, "Ad blocker enabled").glyph("shield").checked(Prefs.adblock),
         )
-        if (host.isNotEmpty() && !host.startsWith("suppa.")) items.add(Item(51, "Allow ads on ${host.removePrefix("www.")}").checked(Prefs.isAllowed(host)))
+        if (host.isNotEmpty() && !host.startsWith("suppa.")) items.add(Item(51, "Allow ads on ${host.removePrefix("www.")}").glyph("globe").checked(Prefs.isAllowed(host)))
         items.add(Item.sep())
-        items.add(Item(52, "Update filter lists now"))
-        items.add(Item(53, "My filter rules (scripts/filters)"))
+        items.add(Item(52, "Update filter lists now").glyph("update"))
+        items.add(Item(53, "My filter rules (scripts/filters)").glyph("folder"))
         return items
     }
 
@@ -278,21 +318,21 @@ object Menus {
         val saved = Saved.contains(t.url)
         val grouped = t.group != 0
         val items = listOf(
-            Item(1, if (saved) "Saved ✓" else "Save to bookmarks").enabled(!saved && !t.incognito && t.url.startsWith("http")),
-            Item(11, "Share...").enabled(t.url.startsWith("http")),
+            Item(1, if (saved) "Saved ✓" else "Save to bookmarks").glyph("star").enabled(!saved && !t.incognito && t.url.startsWith("http")),
+            Item(11, "Share...").glyph("share").enabled(t.url.startsWith("http")),
             Item.sep(),
-            Item(2, "New tab"),
-            Item(3, "Reload"),
-            Item(4, "Duplicate"),
+            Item(2, "New tab").glyph("newtab"),
+            Item(3, "Reload").glyph("reopen"),
+            Item(4, "Duplicate").glyph("page"),
             Item.sep(),
-            Item(12, "Keep this tab awake").checked(t.keepAwake),
+            Item(12, "Keep this tab awake").glyph("sun").checked(t.keepAwake),
             Item.sep(),
-            Item(5, "Close tab"),
-            Item(6, "Close other tabs").enabled(Tabs.tabs.count { it.incognito == t.incognito } > 1),
-            Item(7, "Reopen closed tab").enabled(Tabs.hasClosed()),
+            Item(5, "Close tab").glyph("exit"),
+            Item(6, "Close other tabs").glyph("grid").enabled(Tabs.tabs.count { it.incognito == t.incognito } > 1),
+            Item(7, "Reopen closed tab").glyph("reopen").enabled(Tabs.hasClosed()),
             Item.sep(),
-            if (grouped) Item(9, "Remove from group") else Item(8, "Add to new group"),
-            Item(10, "Ungroup (whole group)").enabled(grouped),
+            if (grouped) Item(9, "Remove from group").glyph("list") else Item(8, "Add to new group").glyph("folder"),
+            Item(10, "Ungroup (whole group)").glyph("list").enabled(grouped),
         )
         Popup.show("tab", items, x, y, right) { id ->
             val i = Tabs.indexOf(t)

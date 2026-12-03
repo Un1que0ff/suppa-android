@@ -106,7 +106,7 @@ object Autofill {
         }
     }
 
-    private fun manage() = Tabs.newTab("https://suppa.settings/#autofill")
+    private fun manage() = Commands.run("autofill")
 
     private var asking = false
 

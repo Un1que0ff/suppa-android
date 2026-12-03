@@ -13,6 +13,19 @@ object Commands {
     const val HISTORY_URL = "https://suppa.history/"
     const val DOWNLOADS_URL = "https://suppa.downloads/"
 
+    /** ≡ -> Help and feedback: a new GitHub issue, filled in with what helps (as in BrowserCraft). */
+    private fun feedback(bug: Boolean) {
+        val wv = androidx.webkit.WebViewCompat.getCurrentWebViewPackage(U.ctx)?.versionName ?: "?"
+        val (title, label, body) = if (bug) Triple(
+            "Bug: ", "bug",
+            "**What happened**\n\n\n**What I expected**\n\n\n**Steps to see it**\n1. \n2. \n\n**Screenshot** (if it helps)\n\n---\n" +
+                "AndroidCraft ${U.version()} · Android ${android.os.Build.VERSION.RELEASE} · WebView $wv · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+        ) else Triple("Feature: ", "enhancement", "**What I would like**\n\n\n**Why it would help**\n\n")
+        val e = { x: String -> android.net.Uri.encode(x) }
+        Tabs.newTab("https://github.com/Un1que0ff/suppa-android/issues/new?labels=$label&title=${e(title)}&body=${e(body)}", true)
+        Switcher.close()
+    }
+
     /** Opens one of AndroidCraft's pages: switches to it if it is open already. */
     fun openPage(url: String) {
         val host = U.hostOf(url)
@@ -40,6 +53,9 @@ object Commands {
             "reload" -> if (v != null) v.reload() else Tabs.activate(Tabs.active)
             "home" -> Tabs.navigateActive(Prefs.home)
             "settings" -> openPage(SETTINGS_URL)
+            "passwords" -> openPage(SETTINGS_URL + "#passwords")
+            "autofill" -> openPage(SETTINGS_URL + "#autofill")
+            "feature", "bug" -> feedback(name == "bug")
             "history" -> openPage(HISTORY_URL)
             "downloads" -> openPage(DOWNLOADS_URL)
             "bookmarks" -> Menus.bookmarks()

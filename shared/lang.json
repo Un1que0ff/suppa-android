@@ -770,7 +770,8 @@
   "The security code (CVV) is never saved.": "Код безопасности (CVV) никогда не сохраняется.",
   "Never ask": "Больше не спрашивать",
   "Fill in a card": "Заполнить карту",
-  "Fill in PayPal": "Заполнить PayPal"
+  "Fill in PayPal": "Заполнить PayPal",
+  "Remove bookmark": "Удалить закладку"
  },
  "de": {
   "Settings": "Einstellungen",
@@ -1536,7 +1537,8 @@
   "The security code (CVV) is never saved.": "Die Prüfnummer (CVV) wird nie gespeichert.",
   "Never ask": "Nie fragen",
   "Fill in a card": "Karte ausfüllen",
-  "Fill in PayPal": "PayPal ausfüllen"
+  "Fill in PayPal": "PayPal ausfüllen",
+  "Remove bookmark": "Lesezeichen entfernen"
  },
  "es": {
   "Settings": "Ajustes",
@@ -2302,7 +2304,8 @@
   "The security code (CVV) is never saved.": "El código de seguridad (CVV) nunca se guarda.",
   "Never ask": "No volver a preguntar",
   "Fill in a card": "Rellenar una tarjeta",
-  "Fill in PayPal": "Rellenar PayPal"
+  "Fill in PayPal": "Rellenar PayPal",
+  "Remove bookmark": "Quitar marcador"
  },
  "zh": {
   "Settings": "设置",
@@ -3068,6 +3071,7 @@
   "The security code (CVV) is never saved.": "安全码 (CVV) 从不保存。",
   "Never ask": "不再询问",
   "Fill in a card": "填写银行卡",
-  "Fill in PayPal": "填写 PayPal"
+  "Fill in PayPal": "填写 PayPal",
+  "Remove bookmark": "移除书签"
  }
 }

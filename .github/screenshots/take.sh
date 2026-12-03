@@ -66,7 +66,7 @@ bar; tap "^[0-9]+ (incognito )?tabs$" 3 914 196 && shot tabs 1 && { a shell inpu
 
 # Reader mode, from the menu (on a fresh tab: a Back too many would leave the app).
 open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
-bar; tap "^menu" 2 1016 196 && tap "Reader mode" 4 578 1331 && shot reader 1
+bar; tap "^menu" 2 1016 196 && tap "Reader mode" 4 578 1393 && shot reader 1
 a shell input keyevent KEYCODE_BACK; sleep 2
 
 # A PDF in the tab.

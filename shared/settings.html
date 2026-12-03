@@ -1075,6 +1075,8 @@ function showPage(id) {
   if (id === 'p-autofill') afReq('list');
 }
 showPage(location.hash ? 'p-' + location.hash.slice(1) : (localStorage.getItem('settings-page') || PAGES[0].id));
+// ≡ -> Passwords, Addresses and payments: the open Settings tab goes to that page.
+window.addEventListener('hashchange', () => { if (location.hash && 'p-' + location.hash.slice(1) !== page) showPage('p-' + location.hash.slice(1)); });
 
 // ---- Password manager ----
 // The list never holds passwords; one is fetched only when its Show button is

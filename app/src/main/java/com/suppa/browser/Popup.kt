@@ -29,6 +29,8 @@ class Item(var id: Long = 0, var label: String = "") {
     var para = false
     var sub = listOf<Item>()
     var ctx = listOf<Item>()
+    var glyph = ""
+    var row = listOf<RowButton>()
 
     fun key(k: String) = apply { key = k }
     fun icon(i: String) = apply { icon = i }
@@ -37,10 +39,13 @@ class Item(var id: Long = 0, var label: String = "") {
     fun hot(h: Boolean) = apply { hot = h }
     fun draggable() = apply { drag = true }
     fun ctx(items: List<Item>) = apply { ctx = items }
+    /** One of BrowserCraft's line icons (GLYPHS in menu.html), e.g. "newtab", "history", "settings". */
+    fun glyph(g: String) = apply { glyph = g }
 
     fun json(): JSONObject = U.obj(
         "id" to id, "l" to label, "k" to key, "i" to icon, "c" to checked, "e" to enabled, "s" to sep, "h" to hot,
-        "d" to drag, "H" to heading, "P" to para,
+        "d" to drag, "H" to heading, "P" to para, "g" to glyph,
+        "R" to JSONArray().apply { row.forEach { put(U.obj("id" to it.id, "g" to it.glyph, "t" to it.title, "e" to it.enabled, "c" to it.on)) } },
         "sub" to JSONArray().apply { sub.forEach { put(it.json()) } },
         "ctx" to JSONArray().apply { ctx.forEach { put(it.json()) } },
     )
@@ -50,8 +55,13 @@ class Item(var id: Long = 0, var label: String = "") {
         fun sub(label: String, items: List<Item>) = Item(-1, label).apply { sub = items }
         fun heading(t: String) = Item(0, t).apply { heading = true }
         fun text(t: String) = Item(0, t).apply { para = true }
+        /** A row of icon buttons (the top of the ≡ menu). */
+        fun row(buttons: List<RowButton>) = Item(0, "").apply { row = buttons }
     }
 }
+
+/** A button in an icon row: picking it picks [id]. */
+class RowButton(val id: Long, val glyph: String, val title: String, val enabled: Boolean = true, val on: Boolean = false)
 
 /**
  * Themed menus and dialogs: scripts/menu.html in a small WebView over
