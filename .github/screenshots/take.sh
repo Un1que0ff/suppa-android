@@ -14,6 +14,8 @@ alive() { [ "$(timeout 10 adb get-state 2>/dev/null)" = device ] || { echo "emul
 shot() { sleep "${2:-3}"; alive; a exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
 dump() { alive; a shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; a pull /sdcard/u.xml "$OUT/debug/u.xml" >/dev/null 2>&1; }
 # Taps the first element whose text or description contains $1 (case-insensitive).
+# $3 $4: where to tap when the dump does not show it (WebView content is not
+# always in the dump), on the 1080x2400 pixel_6 screen.
 tap() {
   dump
   local xy
@@ -22,7 +24,9 @@ tap() {
     echo "not found: $1"
     cp "$OUT/debug/u.xml" "$OUT/debug/missing-$(echo "$1" | tr -c 'a-zA-Z0-9' _).xml"
     a exec-out screencap -p > "$OUT/debug/missing-$(echo "$1" | tr -c 'a-zA-Z0-9' _).png"
-    return 1
+    [ -n "${3:-}" ] || return 1
+    echo "tapping $1 at $3 $4"
+    xy="$3 $4"
   fi
   a shell input tap $xy
   sleep "${2:-2}"
@@ -40,7 +44,7 @@ a shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 a shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 12
 shot first-start 1
-tap "Don't ask again" 2 || a shell input keyevent KEYCODE_BACK
+tap "Don't ask again" 2 825 1311 || a shell input keyevent KEYCODE_BACK
 shot start 2
 
 # A few pages in tabs.
@@ -51,16 +55,15 @@ open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
 shot page 2
 
 # The ≡ menu.
-tap "^menu" 2 && shot menu 1
-a shell input keyevent KEYCODE_BACK; sleep 1
+tap "^menu" 2 1016 196 && shot menu 1 && { a shell input keyevent KEYCODE_BACK; sleep 1; }
 
 # The tabs screen (the tabs button says how many tabs are open).
 # (Its name is "4 tabs"; the star's "saved tabs bar" must not match.)
-tap "^[0-9]+ (incognito )?tabs$" 3 && shot tabs 1 && { a shell input keyevent KEYCODE_BACK; sleep 2; }
+tap "^[0-9]+ (incognito )?tabs$" 3 914 196 && shot tabs 1 && { a shell input keyevent KEYCODE_BACK; sleep 2; }
 
 # Reader mode, from the menu (on a fresh tab: a Back too many would leave the app).
 open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
-tap "^menu" 2 && tap "Reader mode" 4 && shot reader 1
+tap "^menu" 2 1016 196 && tap "Reader mode" 4 578 1331 && shot reader 1
 a shell input keyevent KEYCODE_BACK; sleep 2
 
 # A PDF in the tab.
