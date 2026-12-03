@@ -265,7 +265,11 @@ class MainActivity : Activity() {
 
     /** Hides the bar (swiped up, or asked for). */
     fun hideBar() {
-        if (!canHideBar()) return
+        if (!canHideBar()) {
+            U.log("bar: can't hide (setting=${Prefs.hideBar} full=$fullscreen typing=$typing kb=$keyboardUp find=${Find.isOpen()} tabs=${Switcher.isOpen()} popup=${Popup.isOpen()} hole=$holeTop/$holeBottom)")
+            return
+        }
+        U.log("bar: hide")
         animateBar(1f)
     }
 

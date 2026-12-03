@@ -74,6 +74,8 @@ object Popup {
     private var ready = false
     private var queued: String? = null
     private var onPick: ((Long?) -> Unit)? = null
+    /** Across the middle of the screen (under its button). */
+    private var middle = false
     private var onReorder: ((Int, Int) -> Unit)? = null
     private var ax = 0f
     private var ay = 0f
@@ -137,7 +139,7 @@ object Popup {
      */
     fun show(
         key: String, items: List<Item>, x: Float, y: Float, right: Boolean = true, center: Boolean = false,
-        reorder: ((Int, Int) -> Unit)? = null, pick: (Long?) -> Unit,
+        reorder: ((Int, Int) -> Unit)? = null, middle: Boolean = false, pick: (Long?) -> Unit,
     ) {
         // Tapping the button of the menu that was just closed by that tap: stays closed.
         // (Not a popup opened by a choice in the one that just closed: "Update now" -> "Downloading...".)
@@ -148,6 +150,7 @@ object Popup {
         ay = y
         this.right = right
         this.center = center
+        this.middle = middle
         onPick = pick
         onReorder = reorder
         MainActivity.act.hideKeyboard()
@@ -198,7 +201,7 @@ object Popup {
             x = (sw - w) / 2f
             y = (sh - h) / 2f
         } else {
-            x = if (right) ax - w else ax
+            x = if (middle) (sw - w) / 2f else if (right) ax - w else ax
             y = ay
             if (y + h > sh - m) y = (sh - m - h).toFloat()
         }

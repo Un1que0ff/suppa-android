@@ -303,7 +303,7 @@ object Downloads {
         }
         out.add(Item.sep())
         out.add(Item(1, "All downloads"))
-        Popup.show("downloads", out, x, y) { id ->
+        Popup.show("downloads", out, x, y, middle = true) { id ->
             val k = id?.toInt() ?: return@show
             if (k == 1) Commands.run("downloads") else items().getOrNull(k - 1000)?.let { if (it.state == "done") openFile(it) else Commands.run("downloads") }
         }
