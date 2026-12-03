@@ -31,6 +31,9 @@ tap() {
   a shell input tap $xy
   sleep "${2:-2}"
 }
+# A short scroll up on the page: brings back the address bar if the page scrolled
+# it away (46dp: less than pull-to-reload's 90dp).
+bar() { alive; a shell input swipe 540 1200 540 1320 400; sleep 1; }
 open_url() { alive; a shell am start -a android.intent.action.VIEW -d "$1" -n $PKG/.MainActivity >/dev/null; sleep "${2:-8}"; }
 
 a shell settings put global window_animation_scale 0
@@ -52,29 +55,29 @@ open_url "https://en.wikipedia.org/wiki/Android_(operating_system)" 10
 open_url "https://www.bbc.com/news" 10
 open_url "https://github.com/Un1que0ff/BrowserCraft" 10
 open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
-shot page 2
+bar; shot page 2
 
 # The ≡ menu.
-tap "^menu" 2 1016 196 && shot menu 1 && { a shell input keyevent KEYCODE_BACK; sleep 1; }
+bar; tap "^menu" 2 1016 196 && shot menu 1 && { a shell input keyevent KEYCODE_BACK; sleep 1; }
 
 # The tabs screen (the tabs button says how many tabs are open).
 # (Its name is "4 tabs"; the star's "saved tabs bar" must not match.)
-tap "^[0-9]+ (incognito )?tabs$" 3 914 196 && shot tabs 1 && { a shell input keyevent KEYCODE_BACK; sleep 2; }
+bar; tap "^[0-9]+ (incognito )?tabs$" 3 914 196 && shot tabs 1 && { a shell input keyevent KEYCODE_BACK; sleep 2; }
 
 # Reader mode, from the menu (on a fresh tab: a Back too many would leave the app).
 open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
-tap "^menu" 2 1016 196 && tap "Reader mode" 4 578 1331 && shot reader 1
+bar; tap "^menu" 2 1016 196 && tap "Reader mode" 4 578 1331 && shot reader 1
 a shell input keyevent KEYCODE_BACK; sleep 2
 
 # A PDF in the tab.
-open_url "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf" 15
-shot pdf 2
+open_url "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf" 25
+shot pdf 3
 
 # Settings: appearance (languages) and privacy (filter lists).
 open_url "https://suppa.settings/" 8
 shot settings 1
-tap "Privacy" 3 && shot settings-privacy 1
-tap "Browsing" 3 && shot settings-browsing 1
+tap "Privacy" 3 124 504 && shot settings-privacy 1
+tap "Browsing" 3 848 420 && shot settings-browsing 1
 
 # Google with "Web only".
 open_url "https://www.google.com/search?q=android+browser" 12
