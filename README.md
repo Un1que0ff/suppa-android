@@ -2,7 +2,11 @@
 
 <h1 align="center">AndroidCraft</h1>
 
-**A small, fast, private web browser for Android phones** - the phone version of [BrowserCraft](https://github.com/Un1que0ff/BrowserCraft), with a built-in ad blocker, tab groups, bookmarks and a fully customisable interface.
+<p align="center"><a href="https://www.buymeacoffee.com/Un1que0ff"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy me a coffee" height="50"></a></p>
+
+<p align="center"><b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.zh.md">中文</a></p>
+
+**A small, fast, private web browser for Android phones** - the phone version of [BrowserCraft](https://github.com/Un1que0ff/BrowserCraft), with a strong built-in ad blocker, tab groups, bookmarks, Reader mode, a PDF viewer and a fully customisable interface, in five languages.
 
 Written in Kotlin on top of **Android System WebView**, the Chromium engine Chrome uses, so pages render exactly like in Chrome. The interface is the same HTML/CSS/JS as BrowserCraft for Windows and Linux, made for fingers.
 
@@ -14,43 +18,53 @@ Written in Kotlin on top of **Android System WebView**, the Chromium engine Chro
 
 | | | |
 |---|---|---|
-| ![A page in the dark theme](docs/screenshots/page-dark.png) | ![The tabs screen](docs/screenshots/tabs.png) | ![Bookmarks](docs/screenshots/bookmarks.png) |
-| **Dark theme** - address bar, download button, tabs button with the number of tabs, ≡ | **The tabs screen** - every tab as a tile with a picture of its page, a tab group "Reading" | **≡ -> Bookmarks** - their own popup with site icons and folders |
-| ![The menu](docs/screenshots/menu.png) | ![Settings](docs/screenshots/settings.png) | ![Start page, light theme, address bar at the bottom](docs/screenshots/start-light.png) |
-| **The ≡ menu** - in the browser's theme | **Settings** - the same pages as on Windows | **Light theme, green accent, address bar at the bottom** - the start page with your most-used sites |
+| ![A page in the dark theme](docs/screenshots/page.png) | ![The tabs screen](docs/screenshots/tabs.png) | ![The menu](docs/screenshots/menu.png) |
+| **A page** - it gets the whole screen; the address bar hides while you scroll | **The tabs screen** - every tab as a tile with a picture of its page | **The ≡ menu** - in the browser's theme |
+| ![Reader mode](docs/screenshots/reader.png) | ![A PDF in the tab](docs/screenshots/pdf.png) | ![Settings - ad blocker](docs/screenshots/settings-privacy.png) |
+| **Reader mode** - just the article, in your theme | **PDF files open in the tab** (PDF.js) | **Settings -> Privacy** - the ad blocker's filter lists, YouTube and Spotify |
 
 ---
 
 ## Highlights
 
-- **Tabs in their own screen.** The tabs button next to the address bar (it shows how many tabs are open) opens every tab as a **tile with a picture of its page**, like Chrome. Tap = switch, **×** or **swipe sideways** = close, **long press** = menu (save, share, duplicate, close others, groups), **long press and move** = sort, **drag onto another tile and hold** = tab group. Normal and incognito tabs are two pages of that screen. Long press the tabs button for a new tab, a new incognito tab or to close the tab.
-- **Bookmarks in ≡ -> Bookmarks**: their own popup with folders and site icons. Long press an item to open it in a new or incognito tab, rename or delete it; drag to sort. ☆ in the address bar saves the page. (Settings -> Layout can also show them as a bar.)
-- **Ad and tracker blocker built in** - EasyList, EasyPrivacy, uBlock filters and quick fixes, the cookie-banner list and your own rules; ads that still get through on YouTube are skipped. (uBlock scriptlets and procedural rules are not supported.)
-- **The page gets the whole screen** - it reaches the bottom edge (behind the gesture line), and the **address bar slides away while you scroll down** and comes back when you scroll up (Settings -> Browsing).
+### Ad blocker (uBlock Origin's filter syntax)
+- **Network blocking** and **element hiding** with EasyList, EasyPrivacy, uBlock filters and Quick fixes and the cookie-banner list, on by default.
+- **Anti-ad scriptlets** - the `##+js(...)` rules of the lists run in the page before its own scripts: they defuse ad scripts and "please turn off your ad blocker" walls (`set-constant`, `abort-on-property-read`, `abort-current-script`, `json-prune`, `no-setTimeout-if`, `no-fetch-if`, `window.open-defuser` and more).
+- **Procedural hiding** - `:has-text()`, `:upward()`, `:remove()`, `:style()`, `:matches-css()`... for the sites that hide their ads cleverly.
+- **More filter lists** (Settings -> Privacy -> Filter lists): uBlock Privacy and Unbreak, AdGuard Base, **AdGuard Mobile Ads**, AdGuard Tracking Protection, Peter Lowe's list; annoyances (Fanboy's Annoyance and Social, AdGuard Annoyances); safety (uBlock Badware and Resource abuse, the Malicious URL Blocklist); regional lists (German, Russian, Spanish, Chinese).
+- **YouTube** - video ads that still get through are muted, jumped to their end and the **Skip** button is tapped like a finger; **Hide YouTube Shorts** (optional).
+- **Spotify web player** - ad requests blocked, an ad that still plays is muted and skipped, "Upgrade" boxes hidden.
+- **≡ -> Ad blocker**: how many requests were blocked on this page, allow ads on one site, update the lists. Your own rules: `.txt` files in `scripts/filters`.
+- **Clean links** with the rules of [ClearURLs](https://github.com/ClearURLs/Rules) - tracking parts of addresses are taken out before a page opens, and tracking redirects (`google.com/url?q=...`, `l.facebook.com/l.php?u=...`) go straight to their target.
+- **Cookie popups answered for you** - **only necessary cookies** ("Reject all") by default, or "Accept all".
+- **Google: Web only** - a switch on Google's result pages: plain web results, without AI Overview and ads, for every search until you turn it off.
+
+### The phone
+- **The page gets the whole screen** - it reaches the bottom edge, and the **address bar slides away while you scroll down** and comes back when you scroll up.
 - **Pull down to reload** - at the top of a page, pull down until the circle fills and let go. It stays out of the way of lists, maps and games that use the swipe themselves.
-- **Swipe on the address bar** - sideways for the previous / next tab, down (toward the page) for the tabs screen.
-- **Suggestions while you type** - open tabs (*Switch to tab*), bookmarks and history as you type, and the **link you copied** when the field is empty. Everything is looked up on the phone; nothing you type is sent anywhere.
-- **Links from other apps open reliably** - also links sent with a type, and apps that open links in a "custom tab" (mail, chat and social apps) now send them to AndroidCraft. Back returns to the app the link came from.
-- **Reader mode** (≡ -> Reader mode) - the article of a page as clean text in your theme, with a bigger / smaller text and serif / sans buttons ([Readability](https://github.com/mozilla/readability) by Mozilla, Apache-2.0).
-- **Secure connections first** - http:// links try https:// first; a site without a secure version asks before it opens, and certificate problems show a warning instead of an empty page.
-- **Clean links** - tracking parts of addresses (`utm_...`, `fbclid`, `gclid`...) are removed before a page opens and when you share or copy a link.
-- **Cookie popups answered for you** - **only necessary cookies** ("Reject all") by default, or "Accept all" (Settings -> Privacy).
-- **Strong passwords** - sign-up forms offer a generated password like `A%$3G&8^ga12Kq7x`; it is saved for the site when you sign up.
-- **Site permissions remembered** - camera, microphone and location are asked once per site (Allow / Block / Only this time); Settings -> Browsing lists them. Pop-ups a site opens by itself are blocked, with a one-tap "Always allow on this site".
-- **This page** (≡): **Site info** (secure or not, ads, pop-ups, permissions, delete the site's data), **Copy link**, **Add to home screen**, **Save page for offline** (one `.mhtml` file in Downloads), **Open in app**, **Keep this tab awake** (never unloaded).
-- **Recently closed** tabs in ≡, **dark websites** (light pages drawn dark in the dark theme) and **zoom on every website** (Settings -> Browsing).
-- **Picture in picture** - a full-screen video keeps playing in a small window when you leave the app. Incognito tabs cannot be screenshotted and show no picture in the recent apps (like Chrome).
-- **Search selected text** - select text in any app (or a page) and choose *Search in AndroidCraft*.
-- **The icon takes your accent colour** - the emblem on a dark-grey-to-black icon is drawn in the accent colour you choose (the nearest of the eight accent colours; it changes when you leave the app).
-- **Saved passwords** - offered after you sign in and filled in next time; encrypted with a key that never leaves the phone. Showing, copying and exporting them asks for your fingerprint, face or screen lock. Import and export `.csv`.
-- **Tab groups**, **incognito tabs** (their own cookie store, deleted when the last one closes), **sleeping tabs** (background tabs are unloaded after a while), **crash recovery** (open tabs and groups come back).
-- **Address bar at the top or the bottom** (Settings -> Layout). Back is the phone's back gesture; Forward and Reload are in ≡ (wider screens show the buttons).
-- **Your look** - darker / dark / light / lighter theme, a tint over the whole interface, any accent colour (or the phone's own), every interface colour, round or squircle corners, five icon styles, interface scale.
-- Long press a link or image: open in new / background / incognito tab, copy, share, download.
-- History (with the most-used sites on the start page), downloads with a download button that fills as files download, find in page, share, desktop site, text size, print, full screen.
-- Backup and restore, bookmark import from an exported `.html` file, default browser, updates from GitHub with **What's new**.
-- **Private** - no account, no telemetry, no analytics.
-- **Hackable** - files in `Android/data/com.suppa.browser/files/scripts` replace the built-in ones (Settings -> Update and files -> Copy files); the ≡ button becomes **Update ≡** when they change.
+- **Swipe on the address bar** - sideways for the previous / next tab, down for the tabs screen.
+- **Tabs in their own screen** - every tab as a **tile with a picture of its page**. Tap = switch, × or swipe = close, long press = menu, drag onto another tile and hold = **tab group**.
+- **Links from other apps open reliably** - also from apps that use "custom tabs" (mail, chat and social apps). Back returns to the app the link came from.
+- **Suggestions while you type** - open tabs, bookmarks, history and the **link you copied**; all looked up on the phone.
+- **Picture in picture** for full-screen videos, **Search selected text** from any app, **Add to home screen**, **Save page for offline**, **Open in app**.
+
+### Reading and files
+- **Reader mode** - the article as clean text in your theme, serif or sans, bigger or smaller ([Readability](https://github.com/mozilla/readability) by Mozilla).
+- **PDF viewer** - PDF files open in the tab with page number, zoom, fit to width and Save ([PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla, Apache-2.0; included, nothing is downloaded).
+- **Flash content** - old `.swf` games and animations play with [Ruffle](https://ruffle.rs/), loaded only on pages that have Flash.
+
+### Privacy and safety
+- **Secure connections first** - http:// links try https:// first; a site without a secure version asks before it opens.
+- **Site permissions remembered** - camera, microphone and location are asked once per site; pop-ups a site opens by itself are blocked.
+- **Saved passwords** - encrypted with a key that never leaves the phone; showing, copying and exporting ask for your fingerprint, face or screen lock. **Strong passwords** offered in sign-up forms.
+- **Incognito tabs** with their own cookie store, no screenshots of them. No account, no telemetry, no analytics.
+
+### Your look
+- **Languages**: English, Русский, Deutsch, Español, 中文 (Settings -> Appearance; *Automatic* follows the phone).
+- Darker / dark / light / lighter theme, a tint over the whole interface, any accent colour, every interface colour, round or squircle corners, five icon styles, interface scale. **The app icon takes your accent colour.**
+- Address bar at the top or the bottom.
+
+Also: history, downloads, bookmarks with folders, find in page, desktop site, text size, dark websites, zoom on every site, backup and restore, password import and export, default browser, updates from GitHub with **What's new**, your own user scripts and interface files (`Android/data/com.suppa.browser/files/scripts`).
 
 Not available: Chrome extensions (Android's WebView has no extension support).
 
@@ -58,20 +72,28 @@ Not available: Chrome extensions (Android's WebView has no extension support).
 
 **Requirements:** Android 10 or newer with an up-to-date Android System WebView.
 
-Get `AndroidCraft-<version>-android.apk` from the [Releases](../../releases) page and open it on the phone (Android asks once to allow installing apps from your browser or file manager).
+Get `AndroidCraft-<version>-android.apk` from the [Releases](../../releases) page and open it on the phone (Android asks once to allow installing apps from your browser or file manager). AndroidCraft then updates itself from GitHub.
 
 ## Build it yourself
 
-Double-click **`build.bat`** (Windows). It installs what is missing into `%LOCALAPPDATA%\SuppaAndroidTools` (Java 17, the Android SDK, Gradle; no administrator rights), creates your own signing key once in `%LOCALAPPDATA%\SuppaBrowser-android` (keep it: Android only installs an update over AndroidCraft when it is signed with the same key) and builds `dist\AndroidCraft-<version>-android.apk`. The version is in `version.txt`.
+- **On Windows:** double-click **`build.bat`**. It installs what is missing into `%LOCALAPPDATA%\SuppaAndroidTools` (Java 17, the Android SDK, Gradle; no administrator rights), creates your own signing key once in `%LOCALAPPDATA%\SuppaBrowser-android` (keep it: Android only installs an update over AndroidCraft when it is signed with the same key) and builds `dist\AndroidCraft-<version>-android.apk`.
+- **On GitHub:** every push builds the APK (Actions -> *Release* -> the run -> Artifacts). *Release* -> **Run workflow** (or pushing a tag `v<version>`) publishes it as a release. Put your signing key in the repository's secrets first (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_PASSWORD` - see the top of `.github/workflows/release.yml`). *Screenshots* takes the pictures above on an Android emulator.
+
+The version is in `version.txt`; release notes are in `docs/release-notes/<version>.md` (they are also the app's *What's new*).
 
 ## Code layout
 
 | Path | What it is |
 |---|---|
-| `shared/` | The interface shared with BrowserCraft for Windows and Linux (`ui.html`, `ui.css`, `ui.js`, `menu.html`, `settings.html`, `history.html`, `downloads.html`, `newtab.html`, `cookies.js`, `youtube.js`) |
-| `scripts/` | The phone parts: `mobile.css` / `mobile.js` (tabs button, find in page, loading line, suggestions, swipes), `tabs.html` (the tabs screen), `page.js` (runs on web pages: passwords, strong passwords, blob downloads, ad hiding), `reader.js` + `readability/` (Reader mode) |
-| `app/src/main/java/com/suppa/browser/` | The host: `MainActivity` (window, back, files), `Tabs` (tabs, groups, session, thumbnails), `Bar`, `Popup` / `Menus` (menus and dialogs), `Switcher` (tabs screen), `Saved` (bookmarks), `AdBlock`, `Content` (page scripts), `Passwords`, `History`, `Downloads`, `Updater`, `Backup`, `Prefs` (settings.ini), `Bridge` (AndroidCraft's own pages and their messages), `Gestures` (pull to reload, the bar hiding while scrolling), `Links` (clean links, HTTPS first), `Extras` (Reader mode, This page tools, address suggestions), `Icons` (the icon in the accent colour), `CustomTabs` (links from apps) |
-| `build.bat` | Installs the tools and builds the APK |
+| `shared/` | The interface shared with BrowserCraft (`ui.html`, `ui.css`, `ui.js`, `menu.html`, `settings.html`, `history.html`, `downloads.html`, `newtab.html`, `cookies.js`, `youtube.js`, `i18n.js` and `lang.json` - the languages) |
+| `scripts/` | The phone parts: `mobile.css` / `mobile.js` (tabs button, suggestions, swipes), `tabs.html` (the tabs screen), `page.js` (passwords, blob downloads, procedural ad hiding), `scriptlets.js` (anti-ad scriptlets), `spotify.js`, `google.js` (Web only), `flash.js`, `reader.js` + `readability/`, `pdf.html` + `pdfjs/` |
+| `app/src/main/java/com/suppa/browser/` | The host: `MainActivity`, `Tabs`, `Bar`, `Popup` / `Menus`, `Switcher` (tabs screen), `Saved` (bookmarks), `AdBlock` (filter lists, network rules, cosmetic rules, scriptlets), `Content` (page scripts), `Links` (ClearURLs, HTTPS first), `Pdf`, `I18n`, `Passwords`, `History`, `Downloads`, `Updater`, `Backup`, `Prefs`, `Bridge`, `Gestures`, `Extras`, `Icons`, `CustomTabs` |
+| `.github/workflows/` | `release.yml` (APK and releases), `screenshots.yml` (README pictures on an emulator) |
+| `build.bat` | Installs the tools and builds the APK on Windows |
+
+## Credits
+
+[Readability](https://github.com/mozilla/readability) and [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache-2.0), [Ruffle](https://github.com/ruffle-rs/ruffle) (MIT / Apache-2.0, loaded from cdn.jsdelivr.net when needed), the rules of [ClearURLs](https://github.com/ClearURLs/Rules) (LGPL-3.0, downloaded), the filter lists of [EasyList](https://easylist.to/), [uBlock Origin](https://github.com/uBlockOrigin/uAssets), [AdGuard](https://github.com/AdguardTeam/AdguardFilters), [Fanboy](https://www.fanboy.co.nz/), [Peter Lowe](https://pgl.yoyo.org/adservers/) and [URLhaus](https://gitlab.com/malware-filter/urlhaus-filter) (downloaded from their makers). The scriptlets are AndroidCraft's own code with the names and arguments of [uBlock Origin's](https://github.com/gorhill/uBlock/wiki/Resources-Library).
 
 ## License
 
