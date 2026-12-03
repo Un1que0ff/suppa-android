@@ -1,0 +1,79 @@
+#!/bin/bash
+# Takes the README screenshots on an Android emulator (.github/workflows/screenshots.yml).
+# Taps AndroidCraft's buttons by their names (uiautomator), so it keeps working
+# when the layout moves. Every step saves its picture, and the screen's element
+# dump when a button is not found (out/debug), so a failed step is easy to fix.
+set -u
+OUT=out
+mkdir -p $OUT/debug
+PKG=com.suppa.browser
+shot() { sleep "${2:-3}"; adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml "$OUT/debug/u.xml" >/dev/null 2>&1; }
+# Taps the first element whose text or description contains $1 (case-insensitive).
+tap() {
+  dump
+  local xy
+  xy=$(python3 .github/screenshots/find.py "$OUT/debug/u.xml" "$1")
+  if [ -z "$xy" ]; then
+    echo "not found: $1"
+    cp "$OUT/debug/u.xml" "$OUT/debug/missing-$(echo "$1" | tr -c 'a-zA-Z0-9' _).xml"
+    adb exec-out screencap -p > "$OUT/debug/missing-$(echo "$1" | tr -c 'a-zA-Z0-9' _).png"
+    return 1
+  fi
+  adb shell input tap $xy
+  sleep "${2:-2}"
+}
+open_url() { adb shell am start -a android.intent.action.VIEW -d "$1" -n $PKG/.MainActivity >/dev/null; sleep "${2:-8}"; }
+
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell cmd uimode night yes
+adb install -r app.apk
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+
+# First start: the start page (and the "default browser?" question, answered).
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 12
+shot first-start 1
+tap "Don't ask again" 2 || adb shell input keyevent KEYCODE_BACK
+shot start 2
+
+# A few pages in tabs.
+open_url "https://en.wikipedia.org/wiki/Android_(operating_system)" 10
+open_url "https://www.bbc.com/news" 10
+open_url "https://github.com/Un1que0ff/BrowserCraft" 10
+open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
+shot page 2
+
+# The ≡ menu.
+tap "Menu" 2 && shot menu 1
+adb shell input keyevent KEYCODE_BACK; sleep 1
+
+# The tabs screen (the tabs button says how many tabs are open).
+tap "Tabs" 3 && shot tabs 1
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# Reader mode, from the menu.
+tap "Menu" 2 && tap "Reader mode" 4 && shot reader 1
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# Google with "Web only".
+open_url "https://www.google.com/search?q=android+browser" 12
+tap "Accept all" 4 || tap "Reject all" 4 || true
+shot google 4
+
+# A PDF in the tab.
+open_url "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" 15
+shot pdf 2
+
+# Settings: appearance (languages) and privacy (filter lists).
+open_url "https://suppa.settings/" 8
+shot settings 1
+tap "Privacy" 3 && shot settings-privacy 1
+tap "Browsing" 3 && shot settings-browsing 1
+
+# The log, for problems on the device.
+adb logcat -d > "$OUT/debug/logcat.txt" 2>/dev/null || true
+adb shell run-as $PKG cat files/suppa.log > "$OUT/debug/app.log" 2>/dev/null || true
+ls -la $OUT
