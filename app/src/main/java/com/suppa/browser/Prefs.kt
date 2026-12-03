@@ -58,6 +58,7 @@ object Prefs {
 
     // Phone extras (Settings -> Browsing).
     var hideBar = true
+    var searchSuggest = true
     var pullRefresh = true
     var swipeTabs = true
     var darkPages = false
@@ -277,6 +278,7 @@ object Prefs {
                 }
                 "text_zoom" -> textZoom = (n ?: 100).coerceIn(50, 300)
                 "hide_bar" -> hideBar = v != "0"
+                "search_suggest" -> searchSuggest = v != "0"
                 "pull_refresh" -> pullRefresh = v != "0"
                 "swipe_tabs" -> swipeTabs = v != "0"
                 "dark_pages" -> darkPages = v != "0"
@@ -341,6 +343,7 @@ object Prefs {
         kv("allow", allow.joinToString(","))
         kv("text_zoom", textZoom)
         kv("hide_bar", b(hideBar))
+        kv("search_suggest", b(searchSuggest))
         kv("pull_refresh", b(pullRefresh))
         kv("swipe_tabs", b(swipeTabs))
         kv("dark_pages", b(darkPages))

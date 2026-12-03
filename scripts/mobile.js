@@ -91,6 +91,7 @@
     bm: '<svg viewBox="0 0 16 16"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>',
     hist: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/></svg>',
     clip: '<svg viewBox="0 0 16 16"><rect x="4" y="3" width="8" height="10.5" rx="1.2"/><path d="M6.2 3V2h3.6v1"/></svg>',
+    search: '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14"/></svg>',
   };
   const KIND = { tab: 'Switch to tab', bm: 'Bookmark', clip: 'Link you copied' };
   function placeSug() {
@@ -125,14 +126,14 @@
       const bare = it.u.replace(/^https?:\/\/(www\.)?/, '');
       if (it.k === 'clip') t1.textContent = bare;
       t2.textContent = it.k === 'clip' ? KIND.clip : (KIND[it.k] ? KIND[it.k] + ' · ' : '') + bare;
-      tx.append(t1, t2);
+      if (it.k === 'search') tx.append(t1); else tx.append(t1, t2);
       b.append(ic, tx);
       if (it.k !== 'tab') {
         // ↖: put the address in the field to edit it (like Chrome).
         const up = document.createElement('button');
         up.className = 'fill';
         up.innerHTML = '<svg viewBox="0 0 16 16"><path d="M12 12 4.5 4.5M4.5 10V4.5H10"/></svg>';
-        up.addEventListener('click', (e) => { e.stopPropagation(); addrEl.value = it.u; addrEl.focus(); askSug(); });
+        up.addEventListener('click', (e) => { e.stopPropagation(); addrEl.value = it.k === 'search' ? it.t + ' ' : it.u; addrEl.focus(); askSug(); });
         b.appendChild(up);
       }
       b.addEventListener('click', () => {

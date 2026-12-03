@@ -214,9 +214,10 @@ object PageTools {
 }
 
 /**
- * Suggestions while typing in the address bar (BrowserCraft's suggest.rs, without
- * a search engine: only open tabs, bookmarks and history, all on the phone), and the
- * "Link you copied" when the field is empty.
+ * Suggestions while typing in the address bar (BrowserCraft's suggest.rs): open tabs,
+ * bookmarks and history on the phone, the "Link you copied" when the field is empty,
+ * and what your search engine suggests for the words you type (Settings -> Browsing ->
+ * Search suggestions; never in incognito tabs).
  */
 object Suggest {
     fun query(text: String): JSONArray {
@@ -248,6 +249,55 @@ object Suggest {
                 .sortedBy { if (it.optString("url").lowercase().removePrefix("https://").removePrefix("http://").removePrefix("www.").startsWith(q)) 0 else 1 }
             list.forEach { add("hist", it.optString("title"), it.optString("url"), it.optString("icon")) }
         }
+        return out
+    }
+
+
+    // The search engines' suggestion services (the OpenSearch answer: ["words", ["one", "two"...]]).
+    private val ENGINE_SUGGEST = mapOf(
+        "Google" to "https://suggestqueries.google.com/complete/search?client=firefox&ie=utf-8&oe=utf-8&hl=%l&q=%s",
+        "DuckDuckGo" to "https://duckduckgo.com/ac/?type=list&kl=wt-wt&q=%s",
+        "Bing" to "https://api.bing.com/osjson.aspx?query=%s",
+        "Brave Search" to "https://search.brave.com/api/suggest?q=%s",
+    )
+    private val engineExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var latest = ""
+
+    /** What the search engine suggests for [text] (on the main thread, only if still the latest). */
+    fun fromEngine(text: String, done: (List<String>) -> Unit) {
+        val q = text.trim()
+        latest = q
+        if (q.isEmpty() || q.length > 200 || !Prefs.searchSuggest || Tabs.activeTab()?.incognito != false) return
+        if (Regex("^[a-z][a-z0-9+.-]*:", RegexOption.IGNORE_CASE).containsMatchIn(q)) return   // an address, not words
+        val name = Prefs.SEARCH_ENGINES[Prefs.search.coerceIn(0, Prefs.SEARCH_ENGINES.size - 1)].first
+        val tpl = ENGINE_SUGGEST[name] ?: return
+        val url = tpl.replace("%l", I18n.lang()).replace("%s", java.net.URLEncoder.encode(q, "UTF-8"))
+        engineExec.execute {
+            if (latest != q) return@execute   // typed on already
+            val words = try {
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 4000
+                c.readTimeout = 4000
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) AndroidCraft/${U.version()}")
+                val body = if (c.responseCode == 200) c.inputStream.readBytes().toString(Charsets.UTF_8) else ""
+                c.disconnect()
+                val arr = org.json.JSONArray(body).optJSONArray(1) ?: org.json.JSONArray()
+                (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() && !it.equals(q, true) }.distinct().take(5)
+            } catch (e: Exception) {
+                U.log("search suggestions: $e")
+                emptyList()
+            }
+            if (words.isNotEmpty()) U.ui { if (latest == q) done(words) }
+        }
+    }
+
+    /** The phone's suggestions with the search engine's: two of yours first, then the searches, then the rest. */
+    fun merge(local: JSONArray, text: String, words: List<String>): JSONArray {
+        val out = JSONArray()
+        val l = (0 until local.length()).mapNotNull { local.optJSONObject(it) }
+        l.take(2).forEach { out.put(it) }
+        words.forEach { w -> out.put(U.obj("k" to "search", "t" to w, "u" to "${Prefs.searchBase()}?q=${java.net.URLEncoder.encode(w, "UTF-8")}", "i" to "", "id" to 0)) }
+        l.drop(2).take(maxOf(0, 10 - out.length())).forEach { out.put(it) }
         return out
     }
 

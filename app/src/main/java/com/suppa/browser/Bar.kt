@@ -68,7 +68,13 @@ object Bar {
             "accent" -> accent = s("color")
             "focus_page" -> Tabs.activeView()?.requestFocus()
             "typing" -> MainActivity.act.setTyping(v.optBoolean("on"))
-            "suggest" -> post(U.obj("type" to "suggest", "seq" to v.optInt("seq"), "items" to Suggest.query(s("text"))))
+            "suggest" -> {
+                val seq = v.optInt("seq")
+                val local = Suggest.query(s("text"))
+                post(U.obj("type" to "suggest", "seq" to seq, "items" to local))
+                // Then the search engine's suggestions, when they come.
+                Suggest.fromEngine(s("text")) { words -> post(U.obj("type" to "suggest", "seq" to seq, "items" to Suggest.merge(local, s("text"), words))) }
+            }
             "suggest_open" -> {
                 val id = v.optInt("tab")
                 val i = Tabs.tabs.indexOfFirst { it.id == id }

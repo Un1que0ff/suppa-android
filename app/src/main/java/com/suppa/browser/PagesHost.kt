@@ -37,7 +37,7 @@ object PagesHost {
         "restore" to Prefs.restoreSession, "sleep" to 5, "discard" to Prefs.discardMinutes, "allow" to U.jarr(Prefs.allow),
         "extensions" to U.jarr(emptyList()), "version" to U.version(), "engine" to engineVersion(),
         "scripts" to U.scriptsDir().path, "data" to U.dataDir().path,
-        "hide_bar" to Prefs.hideBar, "pull_refresh" to Prefs.pullRefresh, "swipe_tabs" to Prefs.swipeTabs,
+        "hide_bar" to Prefs.hideBar, "search_suggest" to Prefs.searchSuggest, "pull_refresh" to Prefs.pullRefresh, "swipe_tabs" to Prefs.swipeTabs,
         "dark_pages" to Prefs.darkPages, "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
         "https_first" to Prefs.httpsFirst, "cookie_mode" to Prefs.cookieMode, "flash" to Prefs.flash, "web_only" to Prefs.webOnly,
         "language" to Prefs.language, "lang" to I18n.lang(), "phone_lang" to I18n.phoneLang(), "show_donate" to Prefs.showDonate,
@@ -156,6 +156,7 @@ object PagesHost {
             "allow_remove" -> { Prefs.allow.remove(text); content = true }
             "hide_bar" -> { Prefs.hideBar = b; if (!b) MainActivity.act.showBar(false) }
             "pull_refresh" -> Prefs.pullRefresh = b
+            "search_suggest" -> Prefs.searchSuggest = b
             "swipe_tabs" -> { Prefs.swipeTabs = b; theme = true }
             "dark_pages" -> { Prefs.darkPages = b; Tabs.applySettings() }
             "force_zoom" -> { Prefs.forceZoom = b; content = true }

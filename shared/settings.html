@@ -381,6 +381,10 @@
         <label class="sw"><input type="checkbox" id="hide_bar"><span></span></label>
       </div>
       <div class="row">
+        <div class="label">Search suggestions<small>While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)</small></div>
+        <label class="sw"><input type="checkbox" id="search_suggest"><span></span></label>
+      </div>
+      <div class="row">
         <div class="label">Pull down to reload<small>At the top of a page, pull down and let go to reload it</small></div>
         <label class="sw"><input type="checkbox" id="pull_refresh"><span></span></label>
       </div>
@@ -791,7 +795,7 @@ function chipList(box, items, label, onRemove) {
   }
 }
 function renderBrowsing() {
-  for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) $(k).checked = !!S[k];
+  for (const k of ['hide_bar', 'search_suggest', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) $(k).checked = !!S[k];
   renderAdblock();
   const ls = $('language');
   if (S.languages && !ls.options.length) {
@@ -810,7 +814,7 @@ function renderBrowsing() {
   chipList($('site_perms'), sp, (p) => p.site + ': ' + p.what + (p.allow ? ' allowed' : ' blocked'), (p) => set('site_perm_remove', p.key));
 }
 $('language').addEventListener('change', () => set('language', $('language').value));
-for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) {
+for (const k of ['hide_bar', 'search_suggest', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) {
   $(k).addEventListener('change', () => set(k, $(k).checked));
 }
 

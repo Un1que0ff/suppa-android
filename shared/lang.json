@@ -772,7 +772,9 @@
   "Fill in a card": "Заполнить карту",
   "Fill in PayPal": "Заполнить PayPal",
   "Remove bookmark": "Удалить закладку",
-  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = полностью чёрная (экономит заряд на OLED-экранах), Темнее = чёрный фон, Светлее = белый"
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = полностью чёрная (экономит заряд на OLED-экранах), Темнее = чёрный фон, Светлее = белый",
+  "Search suggestions": "Поисковые подсказки",
+  "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Пока вы вводите адрес, поисковик предлагает запросы (он получает то, что вы вводите; никогда во вкладках инкогнито)"
  },
  "de": {
   "Settings": "Einstellungen",
@@ -1540,7 +1542,9 @@
   "Fill in a card": "Karte ausfüllen",
   "Fill in PayPal": "PayPal ausfüllen",
   "Remove bookmark": "Lesezeichen entfernen",
-  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = ganz schwarz (spart Akku bei OLED-Bildschirmen), Dunkler = schwarzer Hintergrund, Heller = weiß"
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = ganz schwarz (spart Akku bei OLED-Bildschirmen), Dunkler = schwarzer Hintergrund, Heller = weiß",
+  "Search suggestions": "Suchvorschläge",
+  "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Während Sie eine Adresse eingeben, schlägt Ihre Suchmaschine Suchen vor (sie erhält, was Sie eingeben; nie in Inkognito-Tabs)"
  },
  "es": {
   "Settings": "Ajustes",
@@ -2308,7 +2312,9 @@
   "Fill in a card": "Rellenar una tarjeta",
   "Fill in PayPal": "Rellenar PayPal",
   "Remove bookmark": "Quitar marcador",
-  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = todo negro (ahorra batería en pantallas OLED), Más oscuro = fondo negro, Más claro = blanco"
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = todo negro (ahorra batería en pantallas OLED), Más oscuro = fondo negro, Más claro = blanco",
+  "Search suggestions": "Sugerencias de búsqueda",
+  "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Mientras escribes una dirección, tu buscador sugiere búsquedas (recibe lo que escribes; nunca en pestañas de incógnito)"
  },
  "zh": {
   "Settings": "设置",
@@ -3076,6 +3082,8 @@
   "Fill in a card": "填写银行卡",
   "Fill in PayPal": "填写 PayPal",
   "Remove bookmark": "移除书签",
-  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = 全黑（在 OLED 屏幕上省电），更暗 = 黑色背景，更亮 = 白色"
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = 全黑（在 OLED 屏幕上省电），更暗 = 黑色背景，更亮 = 白色",
+  "Search suggestions": "搜索建议",
+  "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "输入地址时，搜索引擎会建议搜索内容（它会收到您输入的内容；无痕标签页中从不使用）"
  }
 }
