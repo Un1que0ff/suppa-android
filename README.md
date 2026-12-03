@@ -57,6 +57,7 @@ Written in Kotlin on top of **Android System WebView**, the Chromium engine Chro
 - **Secure connections first** - http:// links try https:// first; a site without a secure version asks before it opens.
 - **Site permissions remembered** - camera, microphone and location are asked once per site; pop-ups a site opens by itself are blocked.
 - **Saved passwords** - encrypted with a key that never leaves the phone; showing, copying and exporting ask for your fingerprint, face or screen lock. **Strong passwords** offered in sign-up forms.
+- **Addresses and payments** - save addresses, cards and PayPal accounts (Settings -> Addresses and payments, or offered after you send a form). A **Fill in** button under a form's field fills them in; the website never sees the list, a card needs your fingerprint, face or screen lock, and the security code (CVV) is never saved.
 - **Incognito tabs** with their own cookie store, no screenshots of them. No account, no telemetry, no analytics.
 
 ### Your look
@@ -86,8 +87,8 @@ The version is in `version.txt`; release notes are in `docs/release-notes/<versi
 | Path | What it is |
 |---|---|
 | `shared/` | The interface shared with BrowserCraft (`ui.html`, `ui.css`, `ui.js`, `menu.html`, `settings.html`, `history.html`, `downloads.html`, `newtab.html`, `cookies.js`, `youtube.js`, `i18n.js` and `lang.json` - the languages) |
-| `scripts/` | The phone parts: `mobile.css` / `mobile.js` (tabs button, suggestions, swipes), `tabs.html` (the tabs screen), `page.js` (passwords, blob downloads, procedural ad hiding), `scriptlets.js` (anti-ad scriptlets), `spotify.js`, `google.js` (Web only), `flash.js`, `reader.js` + `readability/`, `pdf.html` + `pdfjs/` |
-| `app/src/main/java/com/suppa/browser/` | The host: `MainActivity`, `Tabs`, `Bar`, `Popup` / `Menus`, `Switcher` (tabs screen), `Saved` (bookmarks), `AdBlock` (filter lists, network rules, cosmetic rules, scriptlets), `Content` (page scripts), `Links` (ClearURLs, HTTPS first), `Pdf`, `I18n`, `Passwords`, `History`, `Downloads`, `Updater`, `Backup`, `Prefs`, `Bridge`, `Gestures`, `Extras`, `Icons`, `CustomTabs` |
+| `scripts/` | The phone parts: `mobile.css` / `mobile.js` (tabs button, suggestions, swipes), `tabs.html` (the tabs screen), `page.js` (passwords, filling in addresses and cards, blob downloads, procedural ad hiding), `scriptlets.js` (anti-ad scriptlets), `spotify.js`, `google.js` (Web only), `flash.js`, `reader.js` + `readability/`, `pdf.html` + `pdfjs/` |
+| `app/src/main/java/com/suppa/browser/` | The host: `MainActivity`, `Tabs`, `Bar`, `Popup` / `Menus`, `Switcher` (tabs screen), `Saved` (bookmarks), `AdBlock` (filter lists, network rules, cosmetic rules, scriptlets), `Content` (page scripts), `Links` (ClearURLs, HTTPS first), `Pdf`, `I18n`, `Passwords`, `Autofill` (addresses, cards, PayPal), `History`, `Downloads`, `Updater`, `Backup`, `Prefs`, `Bridge`, `Gestures`, `Extras`, `Icons`, `CustomTabs` |
 | `.github/workflows/` | `release.yml` (APK and releases), `screenshots.yml` (README pictures on an emulator) |
 | `build.bat` | Installs the tools and builds the APK on Windows |
 
