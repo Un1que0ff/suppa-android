@@ -77,8 +77,8 @@ a logcat -d -t 600 > "$OUT/debug/logcat-pdf.txt" 2>/dev/null || true
 # Settings: appearance (languages) and privacy (filter lists).
 open_url "https://suppa.settings/" 8
 shot settings 1
-tap "Privacy" 3 124 504 && shot settings-privacy 1
-tap "Browsing" 3 848 420 && shot settings-browsing 1
+tap "Privacy" 3 730 422 && shot settings-privacy 1
+tap "Browsing" 3 441 422 && shot settings-browsing 1
 
 # Google with "Web only".
 open_url "https://www.google.com/search?q=android+browser" 12
