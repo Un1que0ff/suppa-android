@@ -33,7 +33,7 @@ object PagesHost {
         "corner_shape" to Prefs.cornerShape, "icon_pack" to Prefs.iconPack, "colors" to Prefs.customColorsJson(),
         "palette" to Prefs.colorsJson(), "windows_accent" to Prefs.systemAccent(), "adblock" to Prefs.adblock,
         "cookies" to Prefs.autoCookies, "auto_update" to Prefs.autoUpdate, "passwords" to Prefs.savePasswords,
-        "autofill" to false, "saved_bar" to Prefs.showSaved, "is_default" to isDefault(),
+        "autofill" to Prefs.autofill, "autofill_save" to Prefs.autofillSave, "saved_bar" to Prefs.showSaved, "is_default" to isDefault(),
         "restore" to Prefs.restoreSession, "sleep" to 5, "discard" to Prefs.discardMinutes, "allow" to U.jarr(Prefs.allow),
         "extensions" to U.jarr(emptyList()), "version" to U.version(), "engine" to engineVersion(),
         "scripts" to U.scriptsDir().path, "data" to U.dataDir().path,
@@ -75,6 +75,7 @@ object PagesHost {
             }
             host == "suppa.settings" && cmd == "action" -> U.later(10) { Commands.run(v.optString("name")) }
             host == "suppa.settings" && cmd == "pw" -> Passwords.onPage(view, v)
+            host == "suppa.settings" && cmd == "af" -> Autofill.onPage(view, v)
             host == "suppa.history" && cmd == "list" -> reply(History.listJson(v.optString("q"), v.optInt("offset"), 200))
             host == "suppa.history" && cmd == "delete" -> {
                 History.delete(v.optJSONArray("items"))
@@ -146,6 +147,8 @@ object PagesHost {
             "adblock" -> { Prefs.adblock = b; content = true }
             "cookies" -> { Prefs.autoCookies = b; content = true }
             "passwords" -> Prefs.savePasswords = b
+            "autofill" -> { Prefs.autofill = b; content = true }
+            "autofill_save" -> Prefs.autofillSave = b
             "restore" -> Prefs.restoreSession = b
             "auto_update" -> Prefs.autoUpdate = b
             "saved_bar" -> { Prefs.showSaved = b; theme = true }

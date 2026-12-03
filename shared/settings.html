@@ -54,6 +54,12 @@
   .pw-pass { flex: 1 1 30%; min-width: 0; font: 10pt Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
   .pw-pass.hidden { letter-spacing: 2px; color: var(--muted); }
   .pw-row .reset { flex: 0 0 auto; }
+  .af-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .af-form label { display: flex; flex-direction: column; gap: 3px; font-size: 9pt; color: var(--muted); min-width: 0; }
+  .af-form label.wide { grid-column: 1 / -1; }
+  .af-form input { width: 100%; box-sizing: border-box; }
+  .af-form .af-btns { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+  .af-add { margin-top: 8px; }
   .pw-empty { padding: 14px 0; color: var(--muted); border-top: 1px solid var(--border); }
   .pw-pending { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 12px; border: 2px solid var(--accent); border-radius: var(--r-btn); }
   .pw-pending[hidden] { display: none; }
@@ -526,6 +532,37 @@
         <div class="label">Delete all saved passwords<small>Cannot be undone</small></div>
         <button class="danger" data-action="clear_passwords">Delete all</button>
       </div>
+    </section>
+  </div>
+
+  <div class="page" id="p-autofill" data-title="Addresses and payments" data-only-android>
+    <section>
+      <h2>Filling in forms</h2>
+      <div class="row">
+        <div class="label">Fill in addresses and payment methods<small>A "Fill in" button appears under a form's address or card field. Websites never see the list: you choose in AndroidCraft, and only that entry goes to the page. A card asks for your fingerprint, face or screen lock first</small></div>
+        <label class="sw"><input type="checkbox" id="af-on"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label">Offer to save<small>After you send a form with a new address or card. Not in incognito tabs</small></div>
+        <label class="sw"><input type="checkbox" id="af-save"><span></span></label>
+      </div>
+    </section>
+    <section>
+      <h2>Addresses</h2>
+      <div id="af-address"></div>
+      <button class="af-add" data-af-add="address">Add address</button>
+    </section>
+    <section>
+      <h2>Cards</h2>
+      <div id="af-card"></div>
+      <button class="af-add" data-af-add="card">Add card</button>
+      <p class="muted" style="font-size:9pt;margin:10px 0 0">Kept encrypted on this phone. The security code (CVV) is never saved: you type it in each time.</p>
+    </section>
+    <section>
+      <h2>PayPal</h2>
+      <div id="af-paypal"></div>
+      <button class="af-add" data-af-add="paypal">Add PayPal account</button>
+      <p class="muted" style="font-size:9pt;margin:10px 0 0">The PayPal e-mail is filled in on PayPal's sign-in and in "PayPal e-mail" fields of shops. Its password is kept with your other passwords.</p>
     </section>
   </div>
 
@@ -1026,7 +1063,8 @@ function showPage(id) {
   if (!p || (S && S.platform === 'linux' && p.hasAttribute('data-win'))) id = PAGES[0].id;
   else if (S && S.platform === 'android' && p.hasAttribute('data-win') && !p.hasAttribute('data-android')) id = PAGES[0].id;
   else if (S && S.platform !== 'android' && p.hasAttribute('data-only-android')) id = PAGES[0].id;
-  if (page === 'p-passwords' && id !== page) pwShown = {};   // shown passwords hide again
+  if (page === 'p-passwords' && id !== page) pwShown = {};
+  if (page === 'p-autofill' && id !== page) afEdit = null;   // an opened card number goes away   // shown passwords hide again
   page = id;
   for (const x of PAGES) x.classList.toggle('on', x.id === id);
   document.querySelectorAll('#nav-list button').forEach((b) => b.classList.toggle('on', b.dataset.page === id));
@@ -1034,6 +1072,7 @@ function showPage(id) {
   if (history.replaceState) history.replaceState(null, '', '#' + id.slice(2));
   window.scrollTo(0, 0);
   if (id === 'p-passwords') pwRequest('list');
+  if (id === 'p-autofill') afReq('list');
 }
 showPage(location.hash ? 'p-' + location.hash.slice(1) : (localStorage.getItem('settings-page') || PAGES[0].id));
 
@@ -1106,6 +1145,118 @@ $('pw-undo').addEventListener('click', () => pwRequest('undo'));
 // Back from an import, export or "Delete all" dialog: fresh list.
 window.addEventListener('focus', () => { if (page === 'p-passwords') pwRequest('list'); });
 
+// ---- Addresses and payments ----
+const tr = (s) => (window.SuppaI18n ? window.SuppaI18n.t(s) : s);
+let AF = null, afEdit = null;   // afEdit: {kind, id, data} of the open form
+const AF_FIELDS = {
+  address: [['given', 'First name'], ['family', 'Last name'], ['org', 'Company', 1], ['line1', 'Street and house number', 1], ['line2', 'Apartment, floor (optional)', 1],
+    ['city', 'City'], ['state', 'State / region'], ['zip', 'Postal code'], ['country', 'Country'], ['tel', 'Phone'], ['email', 'E-mail']],
+  card: [['number', 'Card number', 1], ['name', 'Name on the card', 1], ['month', 'Month (MM)'], ['year', 'Year (YYYY)'], ['nick', 'Nickname (optional)', 1]],
+  paypal: [['email', 'PayPal e-mail', 1], ['nick', 'Nickname (optional)', 1]],
+};
+// (a function: showPage() calls it before this part of the script has run)
+function afReq(op, kind, id, data) { post({ cmd: 'af', op, kind: kind || '', id: id || '', data: data || null }); }
+function afLuhn(n) {
+  let sum = 0;
+  [...n].reverse().forEach((c, i) => { let d = +c; if (i % 2) { d *= 2; if (d > 9) d -= 9; } sum += d; });
+  return sum % 10 === 0;
+}
+function afForm(kind, id, data) {
+  const f = document.createElement('div');
+  f.className = 'af-form';
+  const inputs = {};
+  for (const [k, name, wide] of AF_FIELDS[kind]) {
+    const l = document.createElement('label');
+    if (wide) l.className = 'wide';
+    l.append(document.createTextNode(tr(name)));
+    const i = document.createElement('input');
+    i.type = 'text';
+    i.value = (data && data[k]) || '';
+    i.spellcheck = false;
+    if (k === 'number' || k === 'month' || k === 'year' || k === 'zip') i.inputMode = 'numeric';
+    if (k === 'email') i.inputMode = 'email';
+    if (k === 'tel') i.inputMode = 'tel';
+    if (k === 'number') i.autocomplete = 'off';
+    l.append(i);
+    inputs[k] = i;
+    f.append(l);
+  }
+  const btns = document.createElement('div');
+  btns.className = 'af-btns';
+  const cancel = document.createElement('button');
+  cancel.textContent = tr('Cancel');
+  cancel.onclick = () => { afEdit = null; renderAf(); };
+  const ok = document.createElement('button');
+  ok.className = 'primary';
+  ok.textContent = tr('Save');
+  ok.onclick = () => {
+    const d = {};
+    for (const k in inputs) d[k] = inputs[k].value.trim();
+    if (kind === 'card') {
+      const n = d.number.replace(/\D/g, '');
+      if (n.length < 12 || n.length > 19 || !afLuhn(n)) { toast(tr('This card number does not look right')); inputs.number.focus(); return; }
+      const m = +d.month;
+      if (d.month && (!(m >= 1 && m <= 12))) { toast(tr('Month: 1 to 12')); inputs.month.focus(); return; }
+      if (d.year && d.year.length === 2) d.year = '20' + d.year;
+    }
+    if (kind === 'paypal' && !/@/.test(d.email)) { toast(tr('Enter the PayPal e-mail')); inputs.email.focus(); return; }
+    if (kind === 'address' && !Object.keys(d).some((k) => d[k])) { afEdit = null; renderAf(); return; }
+    afEdit = null;
+    afReq('save', kind, id, d);
+  };
+  btns.append(cancel, ok);
+  f.append(btns);
+  setTimeout(() => { const first = f.querySelector('input'); if (first) first.focus(); }, 0);
+  return f;
+}
+function renderAf() {
+  if (!AF) return;
+  $('af-on').checked = !!AF.on;
+  $('af-save').checked = !!AF.save;
+  for (const kind of ['address', 'card', 'paypal']) {
+    const box = $('af-' + kind);
+    box.textContent = '';
+    for (const it of AF[kind] || []) {
+      if (afEdit && afEdit.kind === kind && afEdit.id === it.id) { box.append(afForm(kind, it.id, afEdit.data)); continue; }
+      const row = document.createElement('div');
+      row.className = 'pw-row';
+      const site = document.createElement('div');
+      site.className = 'pw-site';
+      const b = document.createElement('b');
+      b.className = 'notr';
+      b.textContent = it.label;
+      site.append(b);
+      if (kind === 'address') {
+        const d = it.data, sm = document.createElement('small');
+        sm.className = 'notr';
+        sm.textContent = [d.zip, d.state, d.country, d.tel, d.email].filter(Boolean).join(' · ');
+        site.append(sm);
+      }
+      const edit = document.createElement('button');
+      edit.className = 'reset';
+      edit.textContent = tr('Edit');
+      // A card's number comes from AndroidCraft only after the lock screen.
+      edit.onclick = () => { if (kind === 'card') afReq('get', kind, it.id); else { afEdit = { kind, id: it.id, data: it.data }; renderAf(); } };
+      const del = document.createElement('button');
+      del.className = 'reset danger';
+      del.textContent = tr('Delete');
+      del.onclick = () => { if (confirm(tr('Delete this entry?') + '\n' + it.label)) afReq('delete', kind, it.id); };
+      row.append(site, edit, del);
+      box.append(row);
+    }
+    if (afEdit && afEdit.kind === kind && !afEdit.id) box.append(afForm(kind, '', null));
+    else if (!(AF[kind] || []).length) {
+      const e = document.createElement('div');
+      e.className = 'pw-empty';
+      e.textContent = tr(kind === 'address' ? 'No saved addresses.' : kind === 'card' ? 'No saved cards.' : 'No PayPal account saved.');
+      box.append(e);
+    }
+  }
+}
+document.querySelectorAll('[data-af-add]').forEach((b) => b.addEventListener('click', () => { afEdit = { kind: b.dataset.afAdd, id: '', data: null }; renderAf(); }));
+$('af-on').addEventListener('change', () => set('autofill', $('af-on').checked));
+$('af-save').addEventListener('change', () => set('autofill_save', $('af-save').checked));
+
 window.chrome.webview.addEventListener('message', (e) => {
   const m = e.data;
   if (!m) return;
@@ -1117,6 +1268,8 @@ window.chrome.webview.addEventListener('message', (e) => {
     renderPw();
   }
   else if (m.type === 'pw_toast') toast(m.text);
+  else if (m.type === 'af_list') { AF = m; renderAf(); }
+  else if (m.type === 'af_item') { afEdit = { kind: m.kind, id: m.id, data: m.data }; renderAf(); }
 });
 
 for (const k of ['adblock', 'cookies', 'passwords', 'autofill', 'restore', 'saved_bar', 'auto_update']) {
@@ -1133,7 +1286,7 @@ $('home-custom').addEventListener('change', () => { if ($('home-custom').value.t
 document.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => post({ cmd: 'action', name: b.dataset.action })));
 // Fresh values whenever the tab is shown again (theme may have changed from the menu).
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { pwShown = {}; renderPw(); return; }
+  if (document.hidden) { pwShown = {}; renderPw(); if (afEdit && afEdit.kind === 'card') { afEdit = null; renderAf(); } return; }
   post({ cmd: 'get' });
   if (page === 'p-passwords') pwRequest('list');
 });

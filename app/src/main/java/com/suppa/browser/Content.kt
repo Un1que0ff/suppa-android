@@ -33,6 +33,8 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
     private fun script(): String {
         cached?.let { return it }
         val sb = StringBuilder()
+        // (before page.js: it reads it when it starts)
+        if (Prefs.autofill) sb.append(";window.__acAutofill=${U.obj("address" to I18n.t("Fill in an address"), "card" to I18n.t("Fill in a card"), "paypal" to I18n.t("Fill in PayPal"))};\n")
         sb.append(U.script("page.js") ?: "")
         if (Prefs.autoCookies) {
             sb.append("\n;window.__suppaCookieMode=${U.jsStr(Prefs.cookieMode)};")
@@ -142,6 +144,14 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
                     Prefs.webOnly = m.optBoolean("on")
                     Prefs.save()
                     invalidate()
+                }
+                // A form's "Fill in" button: the choice is made in AndroidCraft's own dialog.
+                "af_open" -> if (Prefs.autofill && originStr.startsWith("http")) {
+                    val kinds = m.optJSONArray("kinds")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+                    Autofill.choose(kinds) { s -> try { reply.postMessage(s) } catch (_: Exception) { } }
+                }
+                "af_submit" -> if (Prefs.autofill && !tab.incognito && originStr.startsWith("http")) {
+                    m.optJSONObject("data")?.let { Autofill.offerSave(m.optString("kind"), it) }
                 }
                 "reader" -> if (isMain) Reader.onMessage(tab, m)
                 "blob_data" -> Downloads.blobData(m.optString("token"), m.optString("data"), m.optString("name"))

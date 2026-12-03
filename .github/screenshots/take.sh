@@ -11,7 +11,7 @@ PKG=com.suppa.browser
 # (an adb call waiting for a device that crashed would wait forever).
 a() { timeout "${T:-40}" adb "$@"; }
 alive() { [ "$(timeout 10 adb get-state 2>/dev/null)" = device ] || { echo "emulator is gone - stopping"; exit 0; }; }
-shot() { sleep "${2:-3}"; alive; a exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+shot() { sleep "${2:-3}"; alive; a shell cmd statusbar collapse >/dev/null 2>&1; sleep 0.5; a exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
 dump() { alive; a shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; a pull /sdcard/u.xml "$OUT/debug/u.xml" >/dev/null 2>&1; }
 # Taps the first element whose text or description contains $1 (case-insensitive).
 # $3 $4: where to tap when the dump does not show it (WebView content is not
@@ -72,6 +72,7 @@ a shell input keyevent KEYCODE_BACK; sleep 2
 # A PDF in the tab.
 open_url "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf" 25
 shot pdf 3
+a logcat -d -t 600 > "$OUT/debug/logcat-pdf.txt" 2>/dev/null || true
 
 # Settings: appearance (languages) and privacy (filter lists).
 open_url "https://suppa.settings/" 8

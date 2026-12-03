@@ -32,6 +32,8 @@ object Prefs {
     var autoCookies = true
     var autoUpdate = true
     var savePasswords = true
+    var autofill = true
+    var autofillSave = true
     var showSaved = false
     var dlButton = true
     var askDefault = true
@@ -236,6 +238,8 @@ object Prefs {
                 "cookies" -> autoCookies = v != "0"
                 "auto_update" -> autoUpdate = v != "0"
                 "passwords" -> savePasswords = v != "0"
+                "autofill" -> autofill = v != "0"
+                "autofill_save" -> autofillSave = v != "0"
                 "saved_bar" -> showSaved = v != "0"
                 "dl_button" -> dlButton = v != "0"
                 "ask_default" -> askDefault = v != "0"
@@ -314,6 +318,8 @@ object Prefs {
         kv("cookies", b(autoCookies))
         kv("auto_update", b(autoUpdate))
         kv("passwords", b(savePasswords))
+        kv("autofill", b(autofill))
+        kv("autofill_save", b(autofillSave))
         kv("saved_bar", b(showSaved))
         kv("dl_button", b(dlButton))
         kv("ask_default", b(askDefault))

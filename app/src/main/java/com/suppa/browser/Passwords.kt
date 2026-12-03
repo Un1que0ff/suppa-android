@@ -53,14 +53,14 @@ object Passwords {
         return g.generateKey()
     }
 
-    private fun encrypt(plain: String): String {
+    internal fun encrypt(plain: String): String {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, key())
         val out = c.iv + c.doFinal(plain.toByteArray())
         return Base64.encodeToString(out, Base64.NO_WRAP)
     }
 
-    private fun decrypt(enc: String): String? = try {
+    internal fun decrypt(enc: String): String? = try {
         val all = Base64.decode(enc, Base64.NO_WRAP)
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, all, 0, 12))

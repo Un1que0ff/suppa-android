@@ -5,6 +5,9 @@
 //                                         <- {t:'proc', rules}  procedural hiding (uBlock's :has-text...)
 //                                         <- {t:'pw_fill', items:[{user, pass}]}  saved passwords
 //   -> {t:'pw_submit', user, pass}       a sign-in form was sent (AndroidCraft offers to save it)
+//   -> {t:'af_open', kinds}              a form's "Fill in" button: AndroidCraft shows its list
+//                                        <- {t:'af_fill', kind, data}  the entry you chose
+//   -> {t:'af_submit', kind, data}       a form with an address or card was sent (offer to save)
 //   <- {t:'blob', url, token, name}      -> {t:'blob_data', token, data, name}  download of a blob: link
 //   -> {t:'own_touch'}                   this touch is the page's own (no pull to reload)
 // Edit, then press Update in the browser.
@@ -279,6 +282,221 @@
   // The field moves (the keyboard opens, the page scrolls): the offer moves with it.
   window.addEventListener('scroll', placeChip, { passive: true });
   window.addEventListener('resize', placeChip);
+
+  // ---- addresses and payment methods (Settings -> Addresses and payments) ----
+  // This page never sees the saved list: the "Fill in" button asks AndroidCraft,
+  // which shows its own list; only the entry you choose comes back (af_fill).
+  if (window.__acAutofill) (function () {
+    var AC = {
+      'given-name': 'given', 'first-name': 'given', 'additional-name': '', 'family-name': 'family', 'name': 'name',
+      'organization': 'org', 'street-address': 'street', 'address-line1': 'line1', 'address-line2': 'line2',
+      'address-line3': '', 'address-level2': 'city', 'address-level1': 'state', 'postal-code': 'zip',
+      'country': 'country', 'country-name': 'country', 'tel': 'tel', 'tel-national': 'tel', 'email': 'email',
+      'cc-name': 'cc-name', 'cc-number': 'cc-number', 'cc-exp': 'cc-exp', 'cc-exp-month': 'cc-month',
+      'cc-exp-year': 'cc-year', 'cc-csc': 'cc-csc'
+    };
+    // Guesses from the field's name, id, placeholder and label (English, Russian, German, Spanish, Chinese).
+    var GUESS = [
+      ['cc-csc', /cvc|cvv|csc|cvn|security.?code|card.?code|pr[uü]fnummer|c[oó]digo.?de.?seguridad|код.?безопасност|安全码/],
+      ['cc-exp', /mm\s*\/\s*(yy|jj|aa|гг)|exp.{0,4}(mm|month).{0,4}(yy|year)/],
+      ['cc-number', /card.?(num|no\b|nr)|cc.?num|ccno|cardnum|credit.?card|\bpan\b|kartennummer|n[uú]mero.?de.?(la.?)?tarjeta|номер.?карт|卡号/],
+      ['cc-name', /(card|cc).?(holder|owner|name)|name.?on.?card|cardholder|karteninhaber|titular|держател|имя.?на.?карт|持卡人/],
+      ['cc-month', /(exp|ablauf|g[uü]ltig|venc|срок|有效).{0,12}(month|mon\b|mm\b|monat|mes\b|месяц)|cc.?month|exp.?m(m|onth)?\b/],
+      ['cc-year', /(exp|ablauf|g[uü]ltig|venc|срок|有效).{0,12}(year|yy|jahr|a[nñ]o|год)|cc.?year|exp.?y(y|yyy|ear)?\b/],
+      ['cc-exp', /expir|exp.?date|valid.?(thru|until)|mm.?\/.?yy|ablaufdatum|g[uü]ltig.?bis|vencimiento|caducidad|срок.?действ|有效期/],
+      ['email', /e.?mail|почт|correo|邮箱|电子邮件/],
+      ['tel', /phone|\btel\b|telephone|mobile|handy|telefon|телефон|tel[eé]fono|m[oó]vil|电话|手机/],
+      ['zip', /zip|postal|post.?code|postleitzahl|\bplz\b|индекс|c[oó]digo.?postal|邮编|邮政编码/],
+      ['line2', /address.?(line)?.?2|addr2|apartment|\bapt\b|suite|\bunit\b|adresszusatz|квартир|piso|apartamento|depto/],
+      ['line1', /address|street|addr|stra(ss|ß)e|адрес|улиц|direcci[oó]n|calle|domicilio|地址|街道/],
+      ['city', /city|town|locality|stadt|\bort\b|город|населен|ciudad|localidad|municipio|城市|市/],
+      ['state', /state|province|region|county|bundesland|област|регион|край|provincia|estado|省/],
+      ['country', /country|\bland\b|страна|pa[ií]s|国家/],
+      ['org', /company|organi[sz]ation|firma|unternehmen|организац|компани|empresa|公司/],
+      ['family', /last.?name|surname|family.?name|lname|nachname|фамили|apellido|姓(?!名)/],
+      ['given', /first.?name|given.?name|fname|vorname|^имя|nombre(?!.*(usuario|completo))|名(?!称)/],
+      ['name', /full.?name|^name$|your.?name|полное.?имя|^фио|nombre.?completo|姓名/]
+    ];
+    var SKIP = /^(hidden|submit|button|checkbox|radio|password|file|search|image|reset|range|color|date|time|datetime-local|week|url|number)$/;
+    function words(el) {
+      var t = [el.name, el.id, el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('data-testid')];
+      try { if (el.labels && el.labels[0]) t.push(el.labels[0].textContent); } catch (e) {}
+      return t.filter(Boolean).join(' ').toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+    function kindOf(el) {
+      if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'SELECT')) return '';
+      if (el.tagName === 'INPUT' && SKIP.test((el.type || 'text').toLowerCase()) && el.type !== 'number') return '';
+      var ac = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).filter(function (w) {
+        return !/^(section-|shipping|billing|home|work|mobile)/.test(w);
+      }).pop();
+      if (ac && AC[ac] !== undefined) return AC[ac];
+      if (ac === 'off' || ac === 'username' || ac === 'current-password' || ac === 'new-password' || ac === 'one-time-code') return '';
+      if (el.type === 'email') return 'email';
+      if (el.type === 'tel') return 'tel';
+      var w = words(el);
+      if (!w || /user.?name|login|логин|пользоват|usuario|benutzer|search|coupon|promo|gift|captcha/.test(w)) return '';
+      if (el.type === 'number' && !/cc|card|exp|zip|postal|tarjeta|karte|карт/.test(w)) return '';
+      for (var i = 0; i < GUESS.length; i++) if (GUESS[i][1].test(w)) return GUESS[i][0];
+      return '';
+    }
+    var isCard = function (k) { return k.indexOf('cc-') === 0; };
+    function scopeOf(el) { return el.form || el.closest('form') || document; }
+    function fields(scope) {
+      var out = [];
+      scope.querySelectorAll('input, select').forEach(function (f) {
+        var k = kindOf(f);
+        if (k && visible(f)) out.push([f, k]);
+      });
+      return out;
+    }
+    function paypalField(el, k) {
+      return k === 'email' && (/(^|\.)paypal\.com$/.test(location.hostname) || /paypal/.test(words(el)));
+    }
+    // Which saved kinds fit this field: a card field, an address form (3 or more
+    // address fields: a lone e-mail box is not one), a PayPal e-mail box.
+    function kindsFor(el) {
+      var k = kindOf(el);
+      if (!k) return [];
+      if (isCard(k)) return k === 'cc-csc' ? [] : ['card'];
+      var out = [];
+      if (paypalField(el, k)) out.push('paypal');
+      var n = fields(scopeOf(el)).filter(function (x) { return !isCard(x[1]); }).length;
+      if (n >= 3) out.push('address');
+      return out;
+    }
+
+    var box = null, boxFor = null, scope = null, focused = null;
+    function hide() { if (box) { box.remove(); box = null; boxFor = null; } }
+    function place() {
+      if (!box || !boxFor) return;
+      var r = boxFor.getBoundingClientRect();
+      box.style.left = Math.max(4, Math.min(r.left, innerWidth - box.offsetWidth - 4)) + 'px';
+      box.style.top = (r.bottom + 4) + 'px';
+    }
+    document.addEventListener('focusin', function (e) {
+      var el = e.target;
+      hide();
+      var kinds = kindsFor(el);
+      if (!kinds.length || isNewPassword(el)) return;
+      box = document.createElement('div');
+      var T = typeof window.__acAutofill === 'object' ? window.__acAutofill : {};
+      box.textContent = (kinds[0] === 'address' ? '🏠  ' : '💳  ') + (T[kinds[0]] || (kinds[0] === 'card' ? 'Fill in a card' : kinds[0] === 'paypal' ? 'Fill in PayPal' : 'Fill in an address'));
+      box.style.cssText = 'all:initial;position:fixed;z-index:2147483647;padding:9px 12px;border-radius:10px;background:#1f1f1f;color:#ececec;' +
+        'font:500 14px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35);white-space:nowrap;cursor:pointer';
+      boxFor = el;
+      box.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+      box.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        focused = el;
+        scope = scopeOf(el);
+        hide();
+        send({ t: 'af_open', kinds: kinds });
+      });
+      document.documentElement.appendChild(box);
+      place();
+    }, true);
+    document.addEventListener('focusout', function () { setTimeout(function () { if (box && document.activeElement !== boxFor) hide(); }, 200); }, true);
+    window.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+
+    // ---- filling ----
+    var COUNTRY = { us: 'united states', gb: 'united kingdom', de: 'germany', ru: 'russia', es: 'spain', cn: 'china', fr: 'france', it: 'italy', ca: 'canada', ua: 'ukraine', md: 'moldova', ro: 'romania', pl: 'poland', nl: 'netherlands', at: 'austria', ch: 'switzerland', mx: 'mexico', ar: 'argentina', br: 'brazil', in: 'india', jp: 'japan', au: 'australia' };
+    function pickOption(sel, wants) {
+      wants = wants.filter(Boolean).map(function (w) { return String(w).toLowerCase().trim(); });
+      for (var pass = 0; pass < 2; pass++) {
+        for (var i = 0; i < sel.options.length; i++) {
+          var o = sel.options[i], v = o.value.toLowerCase().trim(), t = o.textContent.toLowerCase().trim();
+          for (var j = 0; j < wants.length; j++) {
+            var w = wants[j];
+            if (pass === 0 ? (v === w || t === w) : (w.length > 2 && (t.indexOf(w) === 0 || v.indexOf(w) === 0))) {
+              sel.selectedIndex = i;
+              sel.dispatchEvent(new Event('input', { bubbles: true }));
+              sel.dispatchEvent(new Event('change', { bubbles: true }));
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+    function valueFor(k, d, f) {
+      var m = String(d.month || '').replace(/^0/, ''), y = String(d.year || '');
+      var mm = m ? ('0' + m).slice(-2) : '';
+      switch (k) {
+        case 'given': return d.given;
+        case 'family': return d.family;
+        case 'name': return [d.given, d.family].filter(Boolean).join(' ');
+        case 'street': return [d.line1, d.line2].filter(Boolean).join(f.tagName === 'TEXTAREA' ? '\n' : ', ');
+        case 'line1': return d.line1;
+        case 'line2': return d.line2;
+        case 'cc-name': return d.name;
+        case 'cc-number': return d.number;
+        case 'cc-month': return f.tagName === 'SELECT' ? [mm, m] : mm;
+        case 'cc-year': return f.tagName === 'SELECT' ? [y, y.slice(-2)] : ((+f.maxLength > 0 && +f.maxLength <= 2) || /\byy\b/i.test(f.placeholder || '') ? y.slice(-2) : y);
+        case 'cc-exp': return mm && y ? mm + '/' + (/yyyy/i.test(f.placeholder || '') || +f.maxLength >= 7 ? y : y.slice(-2)) : '';
+        case 'country': return f.tagName === 'SELECT' ? [d.country, COUNTRY[String(d.country || '').toLowerCase()]] : d.country;
+        default: return d[k];
+      }
+    }
+    function fillWith(kind, d) {
+      var sc = scope && scope.isConnected !== false ? scope : document;
+      // The card's own frame (payment forms in an iframe) has only the card fields.
+      var list = fields(sc);
+      if (focused && list.every(function (x) { return x[0] !== focused; })) { var k0 = kindOf(focused); if (k0) list.push([focused, k0]); }
+      if (kind === 'card') d.email = undefined;
+      list.forEach(function (x) {
+        var f = x[0], k = x[1];
+        if (kind === 'card' ? !isCard(k) : isCard(k)) return;
+        if (kind === 'paypal' && k !== 'email') return;
+        if (f !== focused && f.value && f.tagName !== 'SELECT') return;
+        var v = valueFor(k, d, f);
+        if (v == null || v === '' || (Array.isArray(v) && !v.filter(Boolean).length)) return;
+        if (f.tagName === 'SELECT') pickOption(f, Array.isArray(v) ? v : [v]);
+        else setValue(f, Array.isArray(v) ? v[0] : String(v));
+      });
+    }
+
+    // ---- offer to save what a form sends ----
+    var lastAf = '';
+    function collect(sc) {
+      var addr = {}, card = {}, n = 0;
+      fields(sc || document).forEach(function (x) {
+        var f = x[0], k = x[1];
+        var v = f.tagName === 'SELECT' ? (f.selectedIndex > 0 ? f.options[f.selectedIndex].textContent.trim() : '') : f.value.trim();
+        if (!v) return;
+        if (k === 'cc-name') card.name = v;
+        else if (k === 'cc-number') card.number = v;
+        else if (k === 'cc-month') card.month = v.replace(/\D/g, '');
+        else if (k === 'cc-year') card.year = v.replace(/\D/g, '').length === 2 ? '20' + v.replace(/\D/g, '') : v.replace(/\D/g, '');
+        else if (k === 'cc-exp') { var p = v.split(/\D+/).filter(Boolean); if (p.length >= 2) { card.month = p[0]; card.year = p[1].length === 2 ? '20' + p[1] : p[1]; } }
+        else if (k === 'cc-csc') return;   // never
+        else if (k === 'name') { var s = v.split(' '); addr.family = s.length > 1 ? s.pop() : ''; addr.given = s.join(' '); n++; }
+        else if (k === 'street') { addr.line1 = v.split(/\n|, /)[0]; n++; }
+        else { addr[k] = v; n++; }
+      });
+      var sent = false;
+      if (card.number) {
+        var key = 'c' + card.number;
+        if (key !== lastAf) { lastAf = key; send({ t: 'af_submit', kind: 'card', data: card }); }
+        sent = true;
+      }
+      if (!sent && n >= 3 && addr.line1) {
+        var key2 = 'a' + addr.line1 + addr.zip;
+        if (key2 !== lastAf) { lastAf = key2; send({ t: 'af_submit', kind: 'address', data: addr }); }
+      }
+    }
+    document.addEventListener('submit', function (e) { collect(e.target); }, true);
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button, input[type=submit], [role=button]');
+      if (b) setTimeout(function () { collect(b.form || b.closest('form') || document); }, 0);
+    }, true);
+
+    host.addEventListener('message', function (e) {
+      var m;
+      try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.t === 'af_fill' && m.data) fillWith(m.kind, m.data);
+    });
+  })();
 
   // ---- downloads of blob: links ----
   function blobDownload(m) {

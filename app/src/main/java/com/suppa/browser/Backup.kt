@@ -15,7 +15,7 @@ import java.util.zip.ZipOutputStream
  * Plus bookmark import from an exported bookmarks .html file (import.rs).
  */
 object Backup {
-    private val FILES = listOf("settings.ini", "saved.json", "session.txt", "downloads.json", "passwords.json", "passwords_never.txt", "newtab_hidden.txt")
+    private val FILES = listOf("settings.ini", "saved.json", "session.txt", "downloads.json", "passwords.json", "passwords_never.txt", "autofill.json", "newtab_hidden.txt")
 
     fun backup() {
         val name = "AndroidCraft backup " + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date()) + ".zip"
