@@ -17,5 +17,11 @@ a shell input swipe 540 1700 540 900 600; shot 1-after-swipe-up 1
 a shell input swipe 540 1700 540 900 150; shot 2-after-fling-up 2
 a shell input swipe 540 900 540 1300 600; shot 3-after-swipe-down 1
 a shell input swipe 540 1700 540 1500 600; shot 4-small-up 1
+a shell am start -a android.intent.action.VIEW -d "https://github.com/Un1que0ff/suppa-android/releases/tag/v0.4.2" -n $PKG/.MainActivity >/dev/null
+sleep 12
+shot 5-github
+a shell input swipe 540 1700 540 900 600; shot 6-gh-swipe-up 1
+a shell input swipe 540 1700 540 900 150; shot 7-gh-fling-up 2
+a shell input swipe 540 900 540 1300 600; shot 8-gh-swipe-down 1
 a logcat -d -s AndroidCraft:I > $OUT/log.txt
 cat $OUT/log.txt | tail -40
