@@ -86,7 +86,7 @@ object Commands {
             )
             "task_manager" -> Menus.taskManager()
             "sleep_now" -> Tabs.unloadBackground()
-            "update" -> act.restart()
+            "update" -> if (Updater.pending != null) Updater.installPending() else act.restart()
             "restart" -> act.restart()
             "donate" -> Tabs.newTab("https://www.buymeacoffee.com/Un1que0ff")
             "log" -> Popup.message("Log", U.readLog().lines().takeLast(40).joinToString("\n"))

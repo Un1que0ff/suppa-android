@@ -22,7 +22,7 @@ object Menus {
         val t = Tabs.activeTab()
         val v = t?.view
         val web = t?.url?.startsWith("http") == true
-        val upd = if (Bar.updateAvailable) "Update  ●  changes ready" else "Update (restart and reload scripts)"
+        val upd = Updater.pending?.let { "Update to AndroidCraft ${it.tag}  ●" } ?: if (Bar.updateAvailable) "Update  ●  changes ready" else "Update (restart and reload scripts)"
         val saved = web && Saved.contains(t?.url ?: "")
         // Grouped like BrowserCraft's ≡ menu: tabs, your stuff, this page,
         // ad blocker, look, settings, help. The page's buttons are a row on top.

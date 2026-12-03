@@ -60,6 +60,7 @@ object Updater {
                     if (manual) Popup.message("AndroidCraft is up to date", "You have the newest version, ${U.version()}.")
                     return@ui
                 }
+                pending = Release(tag, apk?.optString("browser_download_url") ?: "", apk?.optString("name") ?: "")
                 Bar.updateAvailable = true
                 Bar.postUpdate()
                 val notes = rel.optString("body").take(1200)
@@ -69,11 +70,24 @@ object Updater {
                     }
                 } else {
                     Popup.dialog("AndroidCraft $tag is available", notes, listOf("Update now", "Later")) { i ->
-                        if (i == 0) install(apk.optString("browser_download_url"), apk.optString("name"))
+                        if (i == 0) installPending()
                     }
                 }
             }
         }
+    }
+
+    class Release(val tag: String, val url: String, val name: String)
+
+    /** A newer version found on GitHub (the Update button installs it). */
+    var pending: Release? = null
+        private set
+    private var installing = false
+
+    /** Update (≡ or the button): the new version found on GitHub. */
+    fun installPending() {
+        val r = pending ?: return
+        if (r.url.isEmpty()) Tabs.newTab(PAGE) else install(r.url, r.name)
     }
 
     private fun install(url: String, name: String) {
@@ -81,27 +95,102 @@ object Updater {
         if (!act.packageManager.canRequestPackageInstalls()) {
             Popup.dialog(
                 "Allow AndroidCraft to install its update",
-                "Android asks once: turn on \"Allow from this source\" for AndroidCraft, then come back and tap Update now again.",
+                "Android asks once: turn on \"Allow from this source\" for AndroidCraft, then come back and tap Update again.",
                 listOf("Open the setting", "Cancel"),
             ) { i ->
                 if (i == 0) act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}")))
             }
             return
         }
+        if (installing) {
+            Popup.message("Downloading the update", "The update is already downloading. Android asks to install it when it is done.")
+            return
+        }
+        installing = true
         Popup.message("Downloading the update", "AndroidCraft downloads $name and then asks Android to install it.")
-        try { Downloads.internal(url, name) { uri ->
-            if (uri == null) {
-                Popup.message("Update failed", "The download did not finish. Try again later.")
-                return@internal
+        try {
+            // An older download of the same file would make Android save this one under another name.
+            act.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)?.let { File(it, name).delete() }
+            Downloads.internal(url, name) { uri ->
+                if (uri == null) {
+                    installing = false
+                    Popup.message("Update failed", "The download did not finish. Try again later.")
+                    return@internal
+                }
+                Tabs.saveSession()
+                U.bg { installApk(uri) }
             }
-            Tabs.saveSession()
-            val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            try { act.startActivity(i) } catch (e: Exception) { Popup.message("Update failed", e.message ?: "") }
-        } } catch (e: Exception) {
+        } catch (e: Exception) {
+            installing = false
             U.log("update download: $e")
             Tabs.newTab(PAGE)
         }
+    }
+
+    private const val ACTION_INSTALLED = "com.suppa.browser.UPDATE_STATUS"
+    private var receiver: android.content.BroadcastReceiver? = null
+
+    /** Hands the downloaded APK to Android's installer (it asks you to confirm). */
+    private fun installApk(uri: Uri) {
+        val ctx = U.ctx
+        try {
+            val pi = ctx.packageManager.packageInstaller
+            val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(ctx.packageName)
+            val id = pi.createSession(params)
+            pi.openSession(id).use { session ->
+                ctx.contentResolver.openInputStream(uri)!!.use { input ->
+                    session.openWrite("update.apk", 0, -1).use { out ->
+                        input.copyTo(out)
+                        session.fsync(out)
+                    }
+                }
+                U.ui { listen() }
+                val intent = Intent(ACTION_INSTALLED).setPackage(ctx.packageName)
+                val sender = android.app.PendingIntent.getBroadcast(
+                    ctx, id, intent, android.app.PendingIntent.FLAG_MUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                session.commit(sender.intentSender)
+            }
+        } catch (e: Exception) {
+            U.log("update install: $e")
+            U.ui {
+                installing = false
+                Popup.dialog("Update failed", "Android did not take the update (${e.message ?: e.javaClass.simpleName}). You can download it from the releases page.",
+                    listOf("Open the download page", "Cancel")) { if (it == 0) Tabs.newTab(PAGE) }
+            }
+        }
+    }
+
+    /** What Android's installer says: ask you to confirm, or the install failed. */
+    private fun listen() {
+        if (receiver != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: Intent) {
+                val status = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999)
+                when (status) {
+                    android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                        @Suppress("DEPRECATION")
+                        val confirm = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                        try { confirm?.let { MainActivity.act.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (e: Exception) { U.log("update confirm: $e") }
+                    }
+                    android.content.pm.PackageInstaller.STATUS_SUCCESS -> installing = false
+                    else -> {
+                        installing = false
+                        val msg = i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+                        U.log("update install status $status: $msg")
+                        if (status != android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) {
+                            Popup.dialog("Update failed", "Android could not install the update. $msg".trim() +
+                                if (status == android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT || status == android.content.pm.PackageInstaller.STATUS_FAILURE_INCOMPATIBLE)
+                                    "\nThe update is signed with another key: back up (≡ -> Backup and import), uninstall AndroidCraft and install the new version from the releases page." else "",
+                                listOf("Open the download page", "Cancel")) { if (it == 0) Tabs.newTab(PAGE) }
+                        }
+                    }
+                }
+            }
+        }
+        U.ctx.registerReceiver(r, android.content.IntentFilter(ACTION_INSTALLED), android.content.Context.RECEIVER_NOT_EXPORTED)
+        receiver = r
     }
 
     /** The release notes of [version] from GitHub. */
