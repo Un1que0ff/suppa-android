@@ -89,6 +89,8 @@ class MainActivity : Activity() {
         pages.setBackgroundColor(Color.parseColor(Prefs.color("bg")))
         stage.addView(pages, FrameLayout.LayoutParams(-1, -1).apply { topMargin = U.dp(52f) })
         Tabs.container = pages
+        // The page's new size takes effect a frame later: its offset follows in that same frame.
+        pages.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyBar() }
 
         Gestures.init(stage)
         Switcher.init(stage)
@@ -191,47 +193,122 @@ class MainActivity : Activity() {
             lp.bottomMargin = b
             pages.layoutParams = lp
         }
+        applyBar()
     }
 
-    /** Scrolling down: the page takes the whole screen; the bar slides away under it. */
-    fun hideBar() {
-        if (barHidden || !Prefs.hideBar || fullscreen || typing || keyboardUp || Find.isOpen() || Switcher.isOpen() || Popup.isOpen()) return
-        if (holeTop < 1f && holeBottom < 1f) return
-        barHidden = true
-        slide(holeTop)
-    }
+    // ---- the address bar that hides while you scroll (like Chrome) ----------------------
+    // While you scroll, the bar moves with your finger: the page is laid out over the
+    // whole stage ("expanded") and only moved and cut on screen, never resized, so it
+    // scrolls smoothly. Once you let go it settles fully shown or fully hidden; fully
+    // shown and still, the page gets its normal size back (it looks the same then).
 
-    /** Scrolling up (or a new page, another tab...): the bar comes back. */
-    fun showBar(animate: Boolean) {
-        if (!barHidden) return
-        barHidden = false
-        if (animate) slide(-holeTop) else {
-            barAnim?.cancel()
-            pages.translationY = 0f
-            layoutStage()
-        }
-    }
+    /** How far the bar is hidden: 0 = shown, 1 = hidden. */
+    private var barF = 0f
+    private val barHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val settle = Runnable { settleBar() }
 
-    /** The page jumps to its new place at once; moving it back by [from] px and then to 0 looks like a slide. */
-    private fun slide(from: Float) {
-        barMovedAt = System.currentTimeMillis()
+    private fun bottomFull(): Float = if (holeBottom > 0.5f) holeBottom + navInset else navReserve.toFloat()
+    private fun barRange(): Float = maxOf(holeTop, bottomFull() - navReserve, 1f)
+
+    private fun canHideBar() = Prefs.hideBar && !fullscreen && !typing && !keyboardUp && !Find.isOpen() &&
+        !Switcher.isOpen() && !Popup.isOpen() && (holeTop >= 1f || holeBottom >= 1f)
+
+    /** The page scrolled by [dy] px (a finger or its fling): the bar follows. */
+    fun scrollBar(dy: Int) {
+        if (dy == 0) return
+        if (!canHideBar()) { if (barHidden) showBar(false); return }
         barAnim?.cancel()
+        val f = (barF + dy / barRange()).coerceIn(0f, 1f)
+        if (f != barF) {
+            if (!barHidden) expand()
+            barF = f
+            applyBar()
+        }
+        barHandler.removeCallbacks(settle)
+        barHandler.postDelayed(settle, 180)
+    }
+
+    /** The page over the whole stage, moved so that nothing on screen changes. */
+    private fun expand() {
+        barHidden = true
+        barMovedAt = System.currentTimeMillis()
         layoutStage()
-        if (Math.abs(from) < 1f) return
-        pages.translationY = from
-        barAnim = android.animation.ValueAnimator.ofFloat(from, 0f).apply {
-            duration = 160
+        applyBar()
+    }
+
+    /**
+     * Puts the page where barF says: below the top rows, above the bottom rows, as far as
+     * they show. Measured from where the page is laid out right now, so a new layout
+     * (expanded or back to normal) shows up in the same frame as its new offset: the
+     * page never jumps (called again from the page's layout listener).
+     */
+    private fun applyBar() {
+        if (fullscreen || typing || pages.height == 0) {
+            pages.translationY = 0f
+            pages.clipBounds = null
+            return
+        }
+        val shown = 1f - barF
+        val top = stage.paddingTop + holeTop * shown
+        pages.translationY = top - pages.top
+        val inner = stage.height - stage.paddingTop - stage.paddingBottom
+        val bottomReserve = navReserve + (bottomFull() - navReserve) * shown
+        val visible = Math.round(stage.paddingTop + inner - bottomReserve - top)
+        pages.clipBounds = if (visible < pages.height - 1) android.graphics.Rect(0, 0, pages.width, maxOf(0, visible)) else null
+    }
+
+    /** Let go: fully shown or fully hidden, whichever is nearer. */
+    private fun settleBar() {
+        if (Gestures.isTouching()) { barHandler.postDelayed(settle, 120); return }
+        animateBar(if (barF > 0.5f) 1f else 0f)
+    }
+
+    private fun animateBar(to: Float) {
+        barAnim?.cancel()
+        if (Math.abs(barF - to) < 0.001f) { barF = to; applyBar(); if (to == 0f) collapse(); return }
+        barAnim = android.animation.ValueAnimator.ofFloat(barF, to).apply {
+            duration = (Math.abs(barF - to) * 200).toLong().coerceAtLeast(60)
             interpolator = android.view.animation.DecelerateInterpolator()
-            addUpdateListener { pages.translationY = it.animatedValue as Float }
+            addUpdateListener { barF = it.animatedValue as Float; applyBar() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled && to == 0f) collapse() }
+            })
             start()
         }
+    }
+
+    /** Bar fully shown and still: the page gets its normal size again (it looks the same). */
+    private fun collapse() {
+        barAnim?.cancel()
+        barHandler.removeCallbacks(settle)
+        barF = 0f
+        if (!barHidden) return
+        barHidden = false
+        barMovedAt = System.currentTimeMillis()
+        layoutStage()
+        applyBar()
+    }
+
+    /** Hides the bar at once (as if scrolled far down). */
+    fun hideBar() {
+        if (!canHideBar()) return
+        if (!barHidden) expand()
+        animateBar(1f)
+    }
+
+    /** Scrolling to the top (or a new page, another tab...): the bar comes back. */
+    fun showBar(animate: Boolean) {
+        if (!barHidden) return
+        if (animate) animateBar(0f) else collapse()
     }
 
     /** Address field focused: the suggestions list (in the bar) takes the page's place. */
     fun setTyping(on: Boolean) {
         if (typing == on) return
         typing = on
-        if (on) barHidden = false
+        if (on) collapse()
         pages.visibility = if (on) View.INVISIBLE else View.VISIBLE
         layoutStage()
     }

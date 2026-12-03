@@ -100,26 +100,29 @@ object Prefs {
     }
 
     fun themeName(): String = when {
-        dark && theme == "darker" -> "darker"
+        dark && (theme == "darker" || theme == "oled") -> theme
         !dark && (theme == "light" || theme == "lighter") -> theme
         dark -> "dark"
         else -> "light"
     }
 
+    /** Light or dark (the ≡ menu's switch): the darker / lighter variant stays as strong. */
     fun useDark(d: Boolean) {
-        val extra = themeName() == "darker" || themeName() == "lighter"
+        val cur = themeName()
         theme = when {
-            d && extra -> "darker"
-            d -> "dark"
-            extra -> "lighter"
-            else -> "light"
+            d && cur == "lighter" -> "darker"
+            d && cur == "light" -> "dark"
+            d -> cur
+            cur == "darker" || cur == "oled" -> "lighter"
+            cur == "dark" -> "light"
+            else -> cur
         }
         dark = d
     }
 
     fun useTheme(t: String) {
-        theme = when (t.trim()) { "darker", "light", "lighter" -> t.trim(); else -> "dark" }
-        dark = theme == "dark" || theme == "darker"
+        theme = when (t.trim()) { "darker", "light", "lighter", "oled" -> t.trim(); else -> "dark" }
+        dark = theme == "dark" || theme == "darker" || theme == "oled"
     }
 
     fun colors() = if (dark) colorsDark else colorsLight
@@ -180,6 +183,8 @@ object Prefs {
     private val PALETTES = mapOf(
         //          bg        panel     field     btn       btn-hover tab       tab-fg    fg        muted     border    incognito
         "dark" to longArrayOf(0x161616, 0x1f1f1f, 0x272727, 0x2e2e2e, 0x3b3b3b, 0x2e2e2e, 0x8e8e8e, 0xececec, 0x8e8e8e, 0x383838, 0x5b4a86),
+        // OLED: pure black everywhere (black pixels are off on OLED screens), thin borders.
+        "oled" to longArrayOf(0x000000, 0x000000, 0x0e0e0e, 0x151515, 0x242424, 0x151515, 0x8a8a8a, 0xf2f2f2, 0x8a8a8a, 0x242424, 0x3a2f5a),
         "darker" to longArrayOf(0x000000, 0x0c0c0c, 0x161616, 0x1c1c1c, 0x2a2a2a, 0x1c1c1c, 0x8a8a8a, 0xf2f2f2, 0x8a8a8a, 0x262626, 0x463a6e),
         "light" to longArrayOf(0xf2f2f2, 0xffffff, 0xffffff, 0xe5e5e5, 0xd8d8d8, 0xe5e5e5, 0x6b6b6b, 0x1c1c1c, 0x6b6b6b, 0xd0d0d0, 0x6f5aa8),
         "lighter" to longArrayOf(0xf8f8f8, 0xffffff, 0xf6f6f6, 0xf0f0f0, 0xe6e6e6, 0xececec, 0x707070, 0x111111, 0x707070, 0xe2e2e2, 0x7c66c2),

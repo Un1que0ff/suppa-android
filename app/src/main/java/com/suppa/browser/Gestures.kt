@@ -122,21 +122,17 @@ object Gestures {
         indicator.retract()
     }
 
-    /** The page scrolled: down hides the address bar, up brings it back. */
+    /** The page scrolled: the address bar follows (down hides it, up brings it back). */
     fun onScroll(v: WebView, y: Int, dy: Int) {
         if (Tabs.activeView() !== v || dy == 0) return
         val act = MainActivity.act
-        if (y <= 0) { act.showBar(true); scrollSum = 0; return }
-        // The page grew or shrank because the bar just slid: that moves it a little by itself.
-        if (System.currentTimeMillis() - act.barMovedAt < 450) { scrollSum = 0; return }
-        // Only scrolling you do (a finger or its fling), not the page resizing itself.
+        if (y <= 0) { act.showBar(true); return }
+        // Only scrolling you do (a finger or its fling), not the page moving by itself.
         if (!touching && System.currentTimeMillis() - lastTouch > 2500) return
-        if ((scrollSum > 0) != (dy > 0)) scrollSum = 0
-        scrollSum += dy
-        val step = U.dp(28f)
-        if (scrollSum > step) { act.hideBar(); scrollSum = 0 }
-        else if (scrollSum < -step) { act.showBar(true); scrollSum = 0 }
+        act.scrollBar(dy)
     }
+
+    fun isTouching() = touching
 
     /** A page finished loading: a spinning indicator goes away. */
     fun loaded() {

@@ -771,7 +771,8 @@
   "Never ask": "Больше не спрашивать",
   "Fill in a card": "Заполнить карту",
   "Fill in PayPal": "Заполнить PayPal",
-  "Remove bookmark": "Удалить закладку"
+  "Remove bookmark": "Удалить закладку",
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = полностью чёрная (экономит заряд на OLED-экранах), Темнее = чёрный фон, Светлее = белый"
  },
  "de": {
   "Settings": "Einstellungen",
@@ -1538,7 +1539,8 @@
   "Never ask": "Nie fragen",
   "Fill in a card": "Karte ausfüllen",
   "Fill in PayPal": "PayPal ausfüllen",
-  "Remove bookmark": "Lesezeichen entfernen"
+  "Remove bookmark": "Lesezeichen entfernen",
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = ganz schwarz (spart Akku bei OLED-Bildschirmen), Dunkler = schwarzer Hintergrund, Heller = weiß"
  },
  "es": {
   "Settings": "Ajustes",
@@ -2305,7 +2307,8 @@
   "Never ask": "No volver a preguntar",
   "Fill in a card": "Rellenar una tarjeta",
   "Fill in PayPal": "Rellenar PayPal",
-  "Remove bookmark": "Quitar marcador"
+  "Remove bookmark": "Quitar marcador",
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = todo negro (ahorra batería en pantallas OLED), Más oscuro = fondo negro, Más claro = blanco"
  },
  "zh": {
   "Settings": "设置",
@@ -3072,6 +3075,7 @@
   "Never ask": "不再询问",
   "Fill in a card": "填写银行卡",
   "Fill in PayPal": "填写 PayPal",
-  "Remove bookmark": "移除书签"
+  "Remove bookmark": "移除书签",
+  "OLED = all black (saves battery on OLED screens), Darker = black background, Lighter = white": "OLED = 全黑（在 OLED 屏幕上省电），更暗 = 黑色背景，更亮 = 白色"
  }
 }
