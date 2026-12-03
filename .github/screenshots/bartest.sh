@@ -12,7 +12,7 @@ a shell input keyevent KEYCODE_BACK; sleep 1
 a shell am start -a android.intent.action.VIEW -d "https://en.m.wikipedia.org/wiki/Web_browser" -n $PKG/.MainActivity >/dev/null
 sleep 12
 shot 0-start
-a logcat -c
+a logcat -c; a logcat -G 8M
 a shell input swipe 540 1700 540 900 600; shot 1-after-swipe-up 1
 a shell input swipe 540 1700 540 900 150; shot 2-after-fling-up 2
 a shell input swipe 540 900 540 1300 600; shot 3-after-swipe-down 1
@@ -23,5 +23,5 @@ shot 5-github
 a shell input swipe 540 1700 540 900 600; shot 6-gh-swipe-up 1
 a shell input swipe 540 1700 540 900 150; shot 7-gh-fling-up 2
 a shell input swipe 540 900 540 1300 600; shot 8-gh-swipe-down 1
-a logcat -d -s AndroidCraft:I > $OUT/log.txt
+a logcat -d -s AndroidCraft:I > $OUT/log.txt; a logcat -d "*:E" | grep -iA25 "FATAL\|AndroidRuntime\|suppa" > $OUT/errors.txt; a logcat -d > $OUT/full.txt
 cat $OUT/log.txt | tail -40
