@@ -20,7 +20,7 @@ import java.util.WeakHashMap
 object Bridge {
     val ORIGINS = setOf(
         "https://suppa.ui", "https://suppa.settings", "https://suppa.history",
-        "https://suppa.downloads", "https://suppa.newtab",
+        "https://suppa.downloads", "https://suppa.newtab", "https://suppa.pdf",
     )
 
     private const val SHIM = """<script>(function(){
@@ -90,6 +90,7 @@ hook();})();</script>"""
             "suppa.history" -> html(page("history.html"), false)
             "suppa.downloads" -> html(page("downloads.html"), false)
             "suppa.newtab" -> html(NewTab.html(), false)
+            Pdf.HOST -> Pdf.serve(uri, { id -> html(page("pdf.html").replace("__PDF_ID__", id), false) }, { file(it) }, { notFound() })
             else -> notFound()
         }
     }
@@ -133,9 +134,11 @@ hook();})();</script>"""
             "svg" -> "image/svg+xml"
             "png" -> "image/png"
             "json" -> "application/json"
+            "mjs" -> "text/javascript"
+            "bcmap", "pfb", "ttf", "otf" -> "application/octet-stream"
             else -> "text/plain"
         }
-        return WebResourceResponse(mime, "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes))
+        return WebResourceResponse(mime, if (mime.startsWith("text") || mime.endsWith("json") || mime.endsWith("javascript")) "utf-8" else null, 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes))
     }
 
     private fun notFound() = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))

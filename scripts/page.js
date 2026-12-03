@@ -2,6 +2,7 @@
 // Talks to AndroidCraft through window.suppaPage, which only answers for this page's
 // own origin:
 //   -> {t:'hello'}                       <- {t:'css', css}  site-specific ad hiding
+//                                         <- {t:'proc', rules}  procedural hiding (uBlock's :has-text...)
 //                                         <- {t:'pw_fill', items:[{user, pass}]}  saved passwords
 //   -> {t:'pw_submit', user, pass}       a sign-in form was sent (AndroidCraft offers to save it)
 //   <- {t:'blob', url, token, name}      -> {t:'blob_data', token, data, name}  download of a blob: link
@@ -17,6 +18,134 @@
     var s = document.createElement('style');
     s.textContent = css;
     (document.head || document.documentElement).appendChild(s);
+  }
+
+  // ---- procedural hiding rules (uBlock syntax: :has-text, :upward, :remove, :style...) ----
+  var OPS = ['has-text', 'contains', 'upward', 'nth-ancestor', 'remove', 'style', 'min-text-length', 'matches-css',
+    'matches-css-before', 'matches-css-after', 'matches-attr', 'matches-path', 'matches-media', 'remove-attr',
+    'remove-class', 'watch-attr'];
+  function textRe(a) {
+    a = (a || '').trim();
+    var m = /^\/(.+)\/([imsu]*)$/.exec(a);
+    if (m) { try { return new RegExp(m[1], m[2]); } catch (e) { return null; } }
+    if (/^".*"$/.test(a) || /^'.*'$/.test(a)) a = a.slice(1, -1);
+    return new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  }
+  // "base:op(arg):op(arg)" -> {base, ops:[[name, arg]]}, or null when it can't be read.
+  function parseProc(sel) {
+    var ops = [], base = null, i = 0, depth = 0, q = '';
+    while (i < sel.length) {
+      var c = sel[i];
+      if (q) { if (c === '\\') i++; else if (c === q) q = ''; i++; continue; }
+      if (c === '"' || c === "'") { q = c; i++; continue; }
+      if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth--;
+      else if (c === ':' && depth === 0) {
+        var m = /^:([a-z-]+)\(/.exec(sel.slice(i));
+        if (m && OPS.indexOf(m[1]) >= 0) {
+          if (base === null) base = sel.slice(0, i).trim();
+          // The argument, up to its closing bracket.
+          var j = i + m[0].length, d = 1, qq = '';
+          for (; j < sel.length; j++) {
+            var cj = sel[j];
+            if (qq) { if (cj === '\\') j++; else if (cj === qq) qq = ''; continue; }
+            if (cj === '"' || cj === "'") qq = cj;
+            else if (cj === '(') d++;
+            else if (cj === ')' && --d === 0) break;
+          }
+          if (d !== 0) return null;
+          ops.push([m[1], sel.slice(i + m[0].length, j)]);
+          i = j + 1;
+          // Only more operators may follow.
+          if (i < sel.length && sel[i] !== ':') return null;
+          continue;
+        }
+        if (base !== null) return null;
+      }
+      i++;
+    }
+    if (!base || !ops.length) return null;
+    for (var k = 0; k < ops.length; k++) if (/:(has-text|contains|upward|remove|style|matches-|min-text)/.test(ops[k][1]) && ops[k][0] !== 'style') return null;
+    try { document.querySelector(base); } catch (e) { return null; }
+    return { base: base, ops: ops };
+  }
+  function runProc(r) {
+    var els;
+    try { els = Array.prototype.slice.call(document.querySelectorAll(r.base)); } catch (e) { return; }
+    var action = ['hide'];
+    for (var k = 0; k < r.ops.length && els.length; k++) {
+      var op = r.ops[k][0], arg = r.ops[k][1], re, n;
+      if (op === 'has-text' || op === 'contains') {
+        re = textRe(arg); if (!re) return;
+        els = els.filter(function (el) { return re.test(el.textContent); });
+      } else if (op === 'min-text-length') {
+        n = parseInt(arg, 10) || 0;
+        els = els.filter(function (el) { return el.textContent.length >= n; });
+      } else if (op === 'matches-css' || op === 'matches-css-before' || op === 'matches-css-after') {
+        var pi = arg.indexOf(':');
+        if (pi < 0) return;
+        var prop = arg.slice(0, pi).trim(), raw = arg.slice(pi + 1).trim();
+        var val = /^\/.*\/[imsu]*$/.test(raw) ? textRe(raw) : new RegExp('^' + raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
+        if (!val) return;
+        var pseudo = op === 'matches-css' ? null : '::' + op.slice(12);
+        els = els.filter(function (el) { return val.test(getComputedStyle(el, pseudo).getPropertyValue(prop)); });
+      } else if (op === 'matches-attr') {
+        var eq = arg.indexOf('=');
+        var an = textRe(eq < 0 ? arg : arg.slice(0, eq)), av = eq < 0 ? null : textRe(arg.slice(eq + 1));
+        els = els.filter(function (el) {
+          for (var a = 0; a < el.attributes.length; a++) {
+            var at = el.attributes[a];
+            if (an.test(at.name) && (!av || av.test(at.value))) return true;
+          }
+          return false;
+        });
+      } else if (op === 'matches-path') {
+        re = textRe(arg);
+        if (!re || !re.test(location.pathname + location.search)) return;
+      } else if (op === 'matches-media') {
+        try { if (!matchMedia(arg).matches) return; } catch (e) { return; }
+      } else if (op === 'upward' || op === 'nth-ancestor') {
+        n = /^\d+$/.test(arg.trim()) ? parseInt(arg, 10) : 0;
+        els = els.map(function (el) {
+          if (n) { for (var u = 0; u < n && el; u++) el = el.parentElement; return el; }
+          return el.parentElement && el.parentElement.closest(arg);
+        }).filter(Boolean);
+      } else if (op === 'remove' || op === 'style' || op === 'remove-attr' || op === 'remove-class') {
+        action = [op, arg];
+      }
+    }
+    els.forEach(function (el) {
+      if (action[0] === 'hide') el.style.setProperty('display', 'none', 'important');
+      else if (action[0] === 'remove') el.remove();
+      else if (action[0] === 'style') action[1].split(';').forEach(function (d) {
+        var c = d.indexOf(':');
+        if (c > 0) el.style.setProperty(d.slice(0, c).trim(), d.slice(c + 1).replace(/!important/, '').trim(), 'important');
+      });
+      else if (action[0] === 'remove-attr') action[1].split('|').forEach(function (a) { el.removeAttribute(a.trim()); });
+      else if (action[0] === 'remove-class') action[1].split('|').forEach(function (a) { el.classList.remove(a.trim()); });
+    });
+  }
+  function procedural(list) {
+    var rules = [];
+    (list || []).forEach(function (sel) {
+      var r = parseProc(sel);
+      if (!r) return;
+      // Only a style for a plain selector: a style sheet does it.
+      if (r.ops.length === 1 && r.ops[0][0] === 'style') {
+        addStyle(r.base + '{' + r.ops[0][1].split(';').filter(function (d) { return d.trim(); }).map(function (d) { return d.replace(/!important/, '') + ' !important'; }).join(';') + '}');
+        return;
+      }
+      rules.push(r);
+    });
+    if (!rules.length) return;
+    var run = function () { rules.forEach(function (r) { try { runProc(r); } catch (e) {} }); };
+    var timer = 0;
+    var start = function () {
+      run();
+      new MutationObserver(function () { if (!timer) timer = setTimeout(function () { timer = 0; run(); }, 150); })
+        .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
   }
 
   // ---- passwords: fill in, and offer to save after signing in ----
@@ -166,6 +295,8 @@
     if (m.t === 'css') {
       if (document.documentElement) addStyle(m.css);
       else document.addEventListener('DOMContentLoaded', function () { addStyle(m.css); });
+    } else if (m.t === 'proc') {
+      procedural(m.rules);
     } else if (m.t === 'pw_fill') {
       creds = m.items || [];
       fill();

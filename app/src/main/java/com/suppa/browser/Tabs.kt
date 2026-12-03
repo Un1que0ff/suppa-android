@@ -372,6 +372,10 @@ object Tabs {
         }
     }
 
+    /** The phone user agent (for AndroidCraft's own requests: PDFs...). */
+    fun defaultUserAgent(): String =
+        WebSettings.getDefaultUserAgent(U.ctx).replace("; wv)", ")").replace(Regex("Version/\\d+\\.\\d+ "), "")
+
     fun userAgent(v: WebView, desktop: Boolean): String {
         // Without "; wv" sites treat AndroidCraft like Chrome (some refuse "WebViews").
         val ua = WebSettings.getDefaultUserAgent(v.context).replace("; wv)", ")").replace(Regex("Version/\\d+\\.\\d+ "), "")

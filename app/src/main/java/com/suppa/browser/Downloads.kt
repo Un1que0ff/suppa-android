@@ -63,6 +63,12 @@ object Downloads {
 
     fun start(t: Tab?, url: String, ua: String, cd: String?, mime: String?) {
         val name = URLUtil.guessFileName(url, cd, mime)
+        // A PDF opens in the tab (PDF.js), unless the site says "download".
+        val view = t?.view
+        if (view != null && Pdf.wants(url, cd, mime, name)) {
+            Pdf.open(view, url, name)
+            return
+        }
         when {
             url.startsWith("blob:") -> {
                 val p = t?.let { proxies[it] }

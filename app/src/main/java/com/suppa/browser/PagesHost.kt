@@ -39,7 +39,13 @@ object PagesHost {
         "scripts" to U.scriptsDir().path, "data" to U.dataDir().path,
         "hide_bar" to Prefs.hideBar, "pull_refresh" to Prefs.pullRefresh, "swipe_tabs" to Prefs.swipeTabs,
         "dark_pages" to Prefs.darkPages, "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
-        "https_first" to Prefs.httpsFirst, "cookie_mode" to Prefs.cookieMode,
+        "https_first" to Prefs.httpsFirst, "cookie_mode" to Prefs.cookieMode, "flash" to Prefs.flash, "web_only" to Prefs.webOnly,
+        "adblock_options" to U.obj(
+            "yt_skip" to Prefs.ytSkip, "yt_shorts" to Prefs.ytShorts, "spotify_ads" to Prefs.spotifyAds,
+            "lists" to U.jarr(AdBlock.CATALOGUE.map { l ->
+                U.obj("id" to l.id, "name" to l.name, "about" to l.about, "group" to l.group, "on" to (l.id in Prefs.adLists))
+            }),
+        ),
         "popup_allow" to U.jarr(Prefs.popupAllow), "http_allow" to U.jarr(Prefs.httpAllow),
         "site_perms" to U.jarr(Prefs.sitePerms.map { (k, v) ->
             val i = k.lastIndexOf('|')
@@ -83,6 +89,7 @@ object PagesHost {
             }
             host == "suppa.downloads" && cmd == "list" -> reply(Downloads.listJson())
             host == "suppa.downloads" && cmd == "dl" -> Downloads.op(v.optString("op"), v.optLong("id"))
+            host == Pdf.HOST && cmd == "pdf_save" -> Pdf.save(t, v.optString("src"), v.optString("name"))
             host == "suppa.newtab" && cmd == "hide_site" -> History.hideSite(v.optString("host"))
         }
     }
@@ -98,6 +105,7 @@ object PagesHost {
         val text = (value as? String)?.trim() ?: ""
         var theme = false
         var content = false
+        var lists = false
         when (key) {
             "home" -> Prefs.home = if (text.isEmpty()) Prefs.DEFAULT_HOME else U.normalizeInput(text, Prefs.searchBase()).ifEmpty { Prefs.DEFAULT_HOME }
             "search" -> Prefs.search = n.coerceIn(0, Prefs.SEARCH_ENGINES.size - 1)
@@ -147,6 +155,18 @@ object PagesHost {
             "dark_pages" -> { Prefs.darkPages = b; Tabs.applySettings() }
             "force_zoom" -> { Prefs.forceZoom = b; content = true }
             "clean_links" -> Prefs.cleanLinks = b
+            "flash" -> { Prefs.flash = b; content = true }
+            "web_only" -> { Prefs.webOnly = b; content = true }
+            "yt_skip" -> { Prefs.ytSkip = b; content = true }
+            "yt_shorts" -> { Prefs.ytShorts = b; content = true }
+            "spotify_ads" -> { Prefs.spotifyAds = b; content = true; lists = true }
+            "adblock_list" -> {
+                val o = value as? JSONObject
+                val id = o?.optString("id") ?: ""
+                if (AdBlock.CATALOGUE.none { it.id == id }) return
+                if (o?.optBoolean("on") == true) Prefs.adLists.add(id) else Prefs.adLists.remove(id)
+                lists = true
+            }
             "https_first" -> Prefs.httpsFirst = b
             "cookie_mode" -> { Prefs.cookieMode = if (text == "all") "all" else "necessary"; content = true }
             "popup_allow_remove" -> Prefs.popupAllow.remove(text)
@@ -161,6 +181,7 @@ object PagesHost {
             MainActivity.act.applyPageBackground()
         }
         if (content) Content.invalidate()
+        if (lists) AdBlock.listsChanged()
         Bar.sync()
         broadcast()
     }

@@ -62,6 +62,15 @@ object Prefs {
     var forceZoom = false
     var cleanLinks = true
     var httpsFirst = true
+    /** Settings -> Privacy -> Filter lists: the ids of the lists turned on (AdBlock.CATALOGUE). */
+    val adLists = linkedSetOf<String>()
+    var ytSkip = true
+    var ytShorts = false
+    var spotifyAds = true
+    /** Google: plain web results ("Web only", udm=14), switched by the button on Google's result pages. */
+    var webOnly = false
+    /** Old Flash content (.swf) plays with Ruffle. */
+    var flash = true
     /** Cookie popups: "necessary" (Reject all / only necessary) or "all" (Accept all). */
     var cookieMode = "necessary"
     var readerFont = "serif"
@@ -198,6 +207,8 @@ object Prefs {
     fun customColorsJson() = JSONObject().apply { colors().forEach { put(it.first, it.second) } }
 
     fun load() {
+        adLists.clear()
+        adLists.addAll(AdBlock.DEFAULT_LISTS)
         val text = U.readText(file()) ?: return
         for (line in text.lines()) {
             val i = line.indexOf('=')
@@ -258,6 +269,12 @@ object Prefs {
                 "dark_pages" -> darkPages = v != "0"
                 "force_zoom" -> forceZoom = v != "0"
                 "clean_links" -> cleanLinks = v != "0"
+                "ad_lists" -> { adLists.clear(); adLists.addAll(v.split(',').map { it.trim() }.filter { id -> AdBlock.CATALOGUE.any { it.id == id } }) }
+                "yt_skip" -> ytSkip = v != "0"
+                "yt_shorts" -> ytShorts = v != "0"
+                "spotify_ads" -> spotifyAds = v != "0"
+                "web_only" -> webOnly = v != "0"
+                "flash" -> flash = v != "0"
                 "https_first" -> httpsFirst = v != "0"
                 "reader_font" -> readerFont = if (v == "sans") "sans" else "serif"
                 "reader_size" -> readerSize = (n ?: 20).coerceIn(14, 32)
@@ -312,6 +329,12 @@ object Prefs {
         kv("dark_pages", b(darkPages))
         kv("force_zoom", b(forceZoom))
         kv("clean_links", b(cleanLinks))
+        kv("ad_lists", adLists.joinToString(","))
+        kv("yt_skip", b(ytSkip))
+        kv("yt_shorts", b(ytShorts))
+        kv("spotify_ads", b(spotifyAds))
+        kv("web_only", b(webOnly))
+        kv("flash", b(flash))
         kv("https_first", b(httpsFirst))
         kv("cookie_mode", cookieMode)
         kv("reader_font", readerFont)

@@ -1,0 +1,197 @@
+<!doctype html>
+<!-- AndroidCraft - PDF viewer (https://suppa.pdf/), drawn with PDF.js by Mozilla
+     (scripts/pdfjs, Apache-2.0, https://github.com/mozilla/pdf.js). From BrowserCraft's
+     viewer for Linux. AndroidCraft fills in the file's id below. -->
+<html><head><meta charset="utf-8"><title>PDF</title>
+<style>
+  :root { --bg: #2a2a2a; --bar: #1f1f1f; --fg: #ececec; --muted: #9a9a9a; --border: #383838; --accent: #5b9dff; }
+  body.light { --bg: #e8e8e8; --bar: #ffffff; --fg: #1c1c1c; --muted: #6b6b6b; --border: #d0d0d0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  #bar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); height: 44px; border-radius: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.4);
+         max-width: calc(100vw - 16px); overflow-x: auto; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+         background: var(--bar); border: 1px solid var(--border); z-index: 10; }
+  #name { display: none; }
+  button, input { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: 16px; height: 32px; flex: none; }
+  button { padding: 0 12px; min-width: 36px; }
+  button:hover { border-color: var(--accent); }
+  #pg { width: 44px; text-align: center; }
+  #count, #zoomv { white-space: nowrap; flex: none; }
+  #zoomv { min-width: 46px; text-align: center; color: var(--muted); }
+  .muted { color: var(--muted); }
+  #pages { padding: 12px 0 80px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .page { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); }
+  .page canvas { display: block; }
+  #msg { margin-top: 30vh; color: var(--muted); font-size: 15px; text-align: center; padding: 0 20px; }
+  /* Text layer (selecting and copying text) - like PDF.js's own viewer */
+  .textLayer { position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; transform-origin: 0 0; z-index: 0;
+               --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+  .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }
+  .textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+    z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height));
+    --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+  .textLayer .markedContent { display: contents; }
+  .textLayer ::selection { background: rgba(0, 100, 255, .3); }
+  .textLayer br::selection { background: transparent; }
+  @media print {
+    #bar { display: none; } #pages { padding: 0; gap: 0; } .page { box-shadow: none; break-after: page; } .textLayer { display: none; }
+    html, body { background: #fff; }
+  }
+</style></head>
+<body>
+<div id="bar">
+  <span id="name"></span>
+  <input id="pg" value="1" aria-label="Page"><span class="muted" id="count"></span>
+  <button id="out" title="Zoom out">−</button><span id="zoomv">100%</span><button id="in" title="Zoom in">+</button>
+  <button id="fit" title="Fit to width">Fit</button>
+  <button id="save" title="Save the PDF in your downloads folder">Save</button>
+  <button id="print" title="Print" hidden>Print</button>
+</div>
+<div id="pages"><div id="msg">Opening the PDF…</div></div>
+<script type="module">
+import * as pdfjs from './pdfjs/pdf.min.mjs';
+pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', location.href).href;
+
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const id = '__PDF_ID__';
+const src = q.get('src') || '';
+const name = q.get('name') || 'document.pdf';
+$('name').textContent = name;
+document.title = name;
+const post = (m) => { try { window.chrome.webview.postMessage(m); } catch (e) {} };
+
+// Theme and language from BrowserCraft (the same message the Settings page gets).
+try {
+  window.chrome.webview.addEventListener('message', (e) => {
+    const m = e.data;
+    if (m && m.type === 'settings') {
+      document.body.classList.toggle('light', !m.dark);
+      if (m.accent && /^#[0-9a-f]{6}$/i.test(m.accent)) document.documentElement.style.setProperty('--accent', m.accent);
+      if (window.SuppaI18n) SuppaI18n.set(m.lang || 'en');
+    }
+  });
+  post({ cmd: 'get' });
+} catch (e) {}
+
+let doc = null, scale = 1, fitWidth = true;
+const pages = [];   // {div, canvas, text, page, drawn}
+
+function setZoomLabel() { $('zoomv').textContent = Math.round(scale * 100) + '%'; }
+
+async function open() {
+  try {
+    doc = await pdfjs.getDocument({
+      url: 'file/' + id,
+      cMapUrl: new URL('./pdfjs/cmaps/', location.href).href, cMapPacked: true,
+      standardFontDataUrl: new URL('./pdfjs/standard_fonts/', location.href).href,
+    }).promise;
+  } catch (e) {
+    $('msg').textContent = 'This PDF could not be opened (' + (e && e.message || e) + ').';
+    return;
+  }
+  $('count').textContent = '/ ' + doc.numPages;
+  $('pages').textContent = '';
+  const first = await doc.getPage(1);
+  const w = first.getViewport({ scale: 1 }).width;
+  scale = Math.min(1.5, Math.max(0.3, (innerWidth - 16) / w));
+  for (let n = 1; n <= doc.numPages; n++) {
+    const div = document.createElement('div');
+    div.className = 'page';
+    div.dataset.n = n;
+    $('pages').appendChild(div);
+    pages.push({ div, n, drawn: 0 });
+  }
+  await layout();
+}
+
+// Sizes of all pages (cheap), drawing only the ones on screen.
+async function layout() {
+  setZoomLabel();
+  for (const p of pages) {
+    if (!p.page) p.page = await doc.getPage(p.n);
+    const vp = p.page.getViewport({ scale });
+    p.div.style.width = Math.floor(vp.width) + 'px';
+    p.div.style.height = Math.floor(vp.height) + 'px';
+    p.drawn = 0;
+  }
+  drawVisible();
+}
+
+async function draw(p) {
+  if (p.drawn === scale) return;
+  p.drawn = scale;
+  const vp = p.page.getViewport({ scale });
+  const ratio = window.devicePixelRatio || 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(vp.width * ratio);
+  canvas.height = Math.floor(vp.height * ratio);
+  canvas.style.width = Math.floor(vp.width) + 'px';
+  canvas.style.height = Math.floor(vp.height) + 'px';
+  const text = document.createElement('div');
+  text.className = 'textLayer';
+  text.style.setProperty('--total-scale-factor', scale);
+  text.style.setProperty('--scale-factor', scale);
+  p.div.textContent = '';
+  p.div.append(canvas, text);
+  try {
+    await p.page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport: vp, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null }).promise;
+    await new pdfjs.TextLayer({ textContentSource: p.page.streamTextContent(), container: text, viewport: vp }).render();
+  } catch (e) {
+    if (p.drawn === scale) p.drawn = 0;
+  }
+}
+
+function drawVisible() {
+  const top = scrollY - innerHeight, bottom = scrollY + innerHeight * 2;
+  let current = 1;
+  for (const p of pages) {
+    const r = p.div.offsetTop, h = p.div.offsetHeight;
+    if (r + h > top && r < bottom) draw(p);
+    if (r <= scrollY + innerHeight / 3) current = p.n;
+  }
+  if (document.activeElement !== $('pg')) $('pg').value = current;
+}
+
+let raf = 0;
+addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawVisible); });
+addEventListener('resize', () => {
+  if (!fitWidth || !pages.length) return;
+  const w = pages[0].page.getViewport({ scale: 1 }).width;
+  scale = Math.min(1.5, Math.max(0.3, (innerWidth - 16) / w));
+  layout();
+});
+
+function zoom(f) {
+  if (!doc) return;
+  const keep = scrollY / Math.max(1, document.body.scrollHeight);
+  fitWidth = false;
+  scale = Math.min(4, Math.max(0.25, Math.round(scale * f * 100) / 100));
+  layout().then(() => scrollTo(0, keep * document.body.scrollHeight));
+}
+$('in').onclick = () => zoom(1.2);
+$('out').onclick = () => zoom(1 / 1.2);
+$('fit').onclick = () => {
+  if (!pages.length) return;
+  fitWidth = true;
+  const w = pages[0].page.getViewport({ scale: 1 }).width;
+  scale = Math.min(1.5, Math.max(0.3, (innerWidth - 16) / w));
+  layout();
+};
+$('pg').addEventListener('change', () => {
+  const n = Math.min(pages.length, Math.max(1, parseInt($('pg').value, 10) || 1));
+  scrollTo(0, pages[n - 1].div.offsetTop - 50);
+});
+$('save').onclick = () => post({ cmd: 'pdf_save', src, name });
+$('print').onclick = async () => {
+  for (const p of pages) await draw(p);
+  print();
+};
+addEventListener('keydown', (e) => {
+  if (!e.ctrlKey) return;
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); zoom(1.2); }
+  else if (e.key === '-') { e.preventDefault(); zoom(1 / 1.2); }
+});
+open();
+</script>
+</body></html>

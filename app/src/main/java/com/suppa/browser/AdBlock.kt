@@ -12,12 +12,48 @@ import java.net.URL
  * (Scriptlets and procedural cosmetic rules of uBlock are not supported here.)
  */
 object AdBlock {
-    private val LISTS = listOf(
-        "easylist.txt" to "https://easylist.to/easylist/easylist.txt",
-        "easyprivacy.txt" to "https://easylist.to/easylist/easyprivacy.txt",
-        "ublock-filters.txt" to "https://ublockorigin.github.io/uAssets/filters/filters.txt",
-        "ublock-quick-fixes.txt" to "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
-        "cookie-banners.txt" to "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt",
+    class FilterList(val id: String, val name: String, val about: String, val group: String, val file: String, val url: String, val defaultOn: Boolean)
+
+    /** The filter lists you can turn on in Settings -> Privacy (the same as BrowserCraft's filter_lists.rs). */
+    val CATALOGUE = listOf(
+        // Ads and trackers
+        FilterList("easylist", "EasyList", "The main list of ads", "ads", "easylist.txt", "https://easylist.to/easylist/easylist.txt", true),
+        FilterList("easyprivacy", "EasyPrivacy", "Trackers and analytics", "ads", "easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt", true),
+        FilterList("ublock", "uBlock filters", "uBlock Origin's own rules, also against YouTube and Spotify ads", "ads", "ublock-filters.txt", "https://ublockorigin.github.io/uAssets/filters/filters.txt", true),
+        FilterList("ublock-quick", "uBlock filters - Quick fixes", "Fast fixes for sites that just changed their ads (YouTube...)", "ads", "ublock-quick-fixes.txt", "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt", true),
+        FilterList("ublock-privacy", "uBlock filters - Privacy", "More trackers", "ads", "ublock-privacy.txt", "https://ublockorigin.github.io/uAssets/filters/privacy.txt", false),
+        FilterList("ublock-unbreak", "uBlock filters - Unbreak", "Fixes sites the other lists break", "ads", "ublock-unbreak.txt", "https://ublockorigin.github.io/uAssets/filters/unbreak.txt", false),
+        FilterList("adguard-base", "AdGuard Base", "AdGuard's main list of ads", "ads", "adguard-base.txt", "https://filters.adtidy.org/extension/ublock/filters/2.txt", false),
+        FilterList("adguard-mobile", "AdGuard Mobile Ads", "Ads made for phones (in-page banners, app ads)", "ads", "adguard-mobile.txt", "https://filters.adtidy.org/extension/ublock/filters/11.txt", false),
+        FilterList("adguard-tracking", "AdGuard Tracking Protection", "AdGuard's list of trackers", "ads", "adguard-tracking.txt", "https://filters.adtidy.org/extension/ublock/filters/3.txt", false),
+        FilterList("peter-lowe", "Peter Lowe's list", "Ad and tracking servers", "ads", "peter-lowe.txt", "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext", false),
+        // Annoyances
+        FilterList("cookies", "Fanboy's Cookie list", "Cookie banners", "annoyances", "cookie-banners.txt", "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt", true),
+        FilterList("fanboy-annoyance", "Fanboy's Annoyance list", "Pop-ups, \"sign up\" boxes, chat bubbles", "annoyances", "fanboy-annoyance.txt", "https://secure.fanboy.co.nz/fanboy-annoyance.txt", false),
+        FilterList("fanboy-social", "Fanboy's Social list", "Share and like buttons, social widgets", "annoyances", "fanboy-social.txt", "https://secure.fanboy.co.nz/fanboy-social.txt", false),
+        FilterList("adguard-annoyances", "AdGuard Annoyances", "Pop-ups, app banners, widgets", "annoyances", "adguard-annoyances.txt", "https://filters.adtidy.org/extension/ublock/filters/14.txt", false),
+        // Safety
+        FilterList("ublock-badware", "uBlock filters - Badware risks", "Scam and fake-download sites", "safety", "ublock-badware.txt", "https://ublockorigin.github.io/uAssets/filters/badware.txt", false),
+        FilterList("ublock-abuse", "uBlock filters - Resource abuse", "Hidden crypto miners", "safety", "ublock-abuse.txt", "https://ublockorigin.github.io/uAssets/filters/resource-abuse.txt", false),
+        FilterList("urlhaus", "Malicious URL Blocklist", "Sites that spread malware (URLhaus)", "safety", "urlhaus.txt", "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter.txt", false),
+        // Regional
+        FilterList("easylist-de", "EasyList Germany", "German sites", "regional", "easylist-germany.txt", "https://easylist.to/easylistgermany/easylistgermany.txt", false),
+        FilterList("ru-adlist", "RU AdList", "Russian sites", "regional", "ru-adlist.txt", "https://easylist-downloads.adblockplus.org/advblock+cssfixes.txt", false),
+        FilterList("easylist-es", "EasyList Spanish", "Spanish sites", "regional", "easylist-spanish.txt", "https://easylist-downloads.adblockplus.org/easylistspanish.txt", false),
+        FilterList("easylist-zh", "EasyList China", "Chinese sites", "regional", "easylist-china.txt", "https://easylist-downloads.adblockplus.org/easylistchina.txt", false),
+    )
+    val DEFAULT_LISTS: Set<String> = CATALOGUE.filter { it.defaultOn }.map { it.id }.toSet()
+
+    /** The lists turned on (Settings), in catalogue order. */
+    private fun lists() = CATALOGUE.filter { it.id in Prefs.adLists }
+
+    /** AndroidCraft's own rules for the site options (Block Spotify ads). */
+    private fun builtinRules(): List<String> = if (!Prefs.spotifyAds) emptyList() else listOf(
+        "||spclient.wg.spotify.com/ads/\$xmlhttprequest,other",
+        "||spclient.wg.spotify.com/ad-logic/\$xmlhttprequest,other",
+        "||audio-ak-spotify-com.akamaized.net/ad/",
+        "||adeventtracker.spotify.com^",
+        "||pubads.g.doubleclick.net^\$domain=open.spotify.com",
     )
     private const val MAX_AGE = 4L * 86_400_000
 
@@ -37,7 +73,15 @@ object AdBlock {
         val generic = LinkedHashSet<String>()
         val specific = HashMap<String, MutableList<String>>()
         val specificAllow = HashMap<String, MutableSet<String>>()
+        /** Procedural hiding rules (uBlock's :has-text, :upward, :remove, :style...) per site; run by page.js. */
+        val procedural = HashMap<String, MutableList<String>>()
+        val proceduralAllow = HashSet<String>()
+        /** Scriptlets (##+js(...)): each different call once, and which sites run which. */
+        val calls = LinkedHashMap<String, Int>()
+        val jsHosts = HashMap<String, MutableList<Int>>()
+        val jsOff = HashMap<String, MutableList<Int>>()
         var rules = 0
+        var scriptletData = ""
         var genericCss = ""
     }
 
@@ -50,10 +94,10 @@ object AdBlock {
     /** Start: build from the downloaded lists (downloading them first when missing or old). */
     fun init() {
         U.bg {
-            val missing = LISTS.any { !File(dir(), it.first).isFile }
+            val missing = lists().any { !File(dir(), it.file).isFile }
             if (missing) download()
             build()
-            val oldest = LISTS.minOf { File(dir(), it.first).lastModified() }
+            val oldest = lists().minOfOrNull { File(dir(), it.file).lastModified() } ?: System.currentTimeMillis()
             if (System.currentTimeMillis() - oldest > MAX_AGE) {
                 download()
                 build()
@@ -66,13 +110,24 @@ object AdBlock {
         U.bg {
             val n = download()
             build()
-            if (force) U.ui { Popup.message("Ad blocker", "$n of ${LISTS.size} filter lists updated - ${engine?.rules ?: 0} rules.") }
+            if (force) U.ui { Popup.message("Ad blocker", "$n of ${lists().size} filter lists updated - ${engine?.rules ?: 0} rules.") }
         }
     }
 
-    private fun download(): Int {
+    /** Lists turned on or off in Settings: the new ones are downloaded, then the blocker is rebuilt. */
+    fun listsChanged() {
+        U.bg {
+            if (lists().any { !File(dir(), it.file).isFile }) download(onlyMissing = true)
+            build()
+        }
+    }
+
+    private fun download(onlyMissing: Boolean = false): Int {
         var ok = 0
-        for ((name, url) in LISTS) {
+        for (l in lists()) {
+            val name = l.file
+            val url = l.url
+            if (onlyMissing && File(dir(), name).isFile) continue
             try {
                 val c = URL(url).openConnection() as HttpURLConnection
                 c.connectTimeout = 15000
@@ -97,12 +152,19 @@ object AdBlock {
     private fun build() {
         val t0 = System.currentTimeMillis()
         val e = Engine()
-        for ((name, _) in LISTS) File(dir(), name).takeIf { it.isFile }?.forEachLine { parse(e, it) }
+        for (l in lists()) File(dir(), l.file).takeIf { it.isFile }?.forEachLine { parse(e, it) }
+        builtinRules().forEach { parse(e, it) }
         // Your own rules: the built-in example file, or the files in your scripts folder.
         val own = File(U.scriptsDir(), "filters").listFiles { f -> f.name.endsWith(".txt") }
         if (own.isNullOrEmpty()) U.script("filters/my-filters.txt")?.lines()?.forEach { parse(e, it) }
         else own.forEach { f -> f.forEachLine { parse(e, it) } }
         e.genericCss = css(e.generic.toList())
+        e.procedural.values.forEach { it.removeAll(e.proceduralAllow) }
+        e.scriptletData = U.obj(
+            "calls" to org.json.JSONArray(e.calls.keys.map { org.json.JSONArray(it) }),
+            "hosts" to org.json.JSONObject(e.jsHosts.mapValues { org.json.JSONArray(it.value) }),
+            "off" to org.json.JSONObject(e.jsOff.mapValues { org.json.JSONArray(it.value) }),
+        ).toString()
         engine = e
         ready = true
         U.log("ad blocker ready: ${e.rules} rules in ${System.currentTimeMillis() - t0} ms")
@@ -126,6 +188,24 @@ object AdBlock {
     private fun parse(e: Engine, raw: String) {
         val line = raw.trim()
         if (line.isEmpty() || line.startsWith("!") || line.startsWith("[")) return
+        // Scriptlets: domains##+js(name, args...), domains#@#+js(...)
+        val js = line.indexOf("#+js(")
+        if (js > 0 && line.endsWith(")") && (line[js - 1] == '#' || (js >= 2 && line.substring(js - 2, js) == "#@"))) {
+            val exception = line[js - 1] == '@'
+            val doms = line.substring(0, if (exception) js - 2 else js - 1).split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() && !it.startsWith("~") }
+            val args = scriptletArgs(line.substring(js + 5, line.length - 1))
+            if (doms.isEmpty()) return   // scriptlets for every site: too risky without uBlock's own checks
+            if (exception) {
+                val idx = if (args.isEmpty()) -1 else e.calls.getOrPut(org.json.JSONArray(args).toString()) { e.calls.size }
+                doms.forEach { e.jsOff.getOrPut(it) { mutableListOf() }.add(idx) }
+            } else {
+                if (args.isEmpty() || args[0].startsWith("trusted-")) return
+                val idx = e.calls.getOrPut(org.json.JSONArray(args).toString()) { e.calls.size }
+                doms.forEach { e.jsHosts.getOrPut(it) { mutableListOf() }.add(idx) }
+                e.rules++
+            }
+            return
+        }
         // Element hiding: domains##selector, domains#@#selector
         val hide = line.indexOf("##")
         val unhide = line.indexOf("#@#")
@@ -133,8 +213,17 @@ object AdBlock {
             val allow = unhide >= 0 && (hide < 0 || unhide < hide)
             val at = if (allow) unhide else hide
             val sel = line.substring(at + if (allow) 3 else 2).trim()
-            if (sel.isEmpty() || sel.startsWith("+js") || sel.startsWith("^") || sel.startsWith("+") || PROCEDURAL.any { sel.contains(it) }) return
+            if (sel.isEmpty() || sel.startsWith("+js") || sel.startsWith("^") || sel.startsWith("+")) return
             val doms = line.substring(0, at).split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            if (PROCEDURAL.any { sel.contains(it) }) {
+                // Only for the sites they name (uBlock syntax; page.js runs them).
+                val sites = doms.filter { !it.startsWith("~") }
+                if (sites.isEmpty() || sel.contains(":xpath(") || sel.contains(":-abp-")) return
+                if (allow) e.proceduralAllow.add(sel)
+                else sites.forEach { e.procedural.getOrPut(it) { mutableListOf() }.add(sel) }
+                e.rules++
+                return
+            }
             val pos = doms.filter { !it.startsWith("~") && !it.endsWith(".*") }
             if (allow) {
                 if (pos.isEmpty()) e.generic.remove(sel) else pos.forEach { e.specificAllow.getOrPut(it) { HashSet() }.add(sel) }
@@ -222,6 +311,45 @@ object AdBlock {
             if (tok.length >= 3 && (best == null || tok.length > best.length) && tok != "http" && tok != "https" && tok != "www" && tok != "com") best = tok
         }
         return best
+    }
+
+    /** "name, a, b\\,c, 'd'" -> [name, a, "b,c", d] */
+    private fun scriptletArgs(s: String): List<String> {
+        val out = mutableListOf<String>()
+        val cur = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length && s[i + 1] == ',') { cur.append(','); i += 2; continue }
+            if (c == ',') { out.add(cur.toString()); cur.setLength(0); i++; continue }
+            cur.append(c)
+            i++
+        }
+        out.add(cur.toString())
+        return out.map { a ->
+            val t = a.trim()
+            if (t.length >= 2 && (t[0] == '\'' || t[0] == '"') && t.last() == t[0]) t.substring(1, t.length - 1) else t
+        }.let { if (it.size == 1 && it[0].isEmpty()) emptyList() else it }
+    }
+
+    /** The scriptlet rules (for scripts/scriptlets.js), as JSON; "" before the lists are loaded. */
+    fun scriptletData(): String = engine?.scriptletData ?: ""
+
+    /** Procedural hiding rules for one site and its parent domains (and "example.*"). */
+    fun proceduralFor(host: String): List<String> {
+        val e = engine ?: return emptyList()
+        if (e.procedural.isEmpty()) return emptyList()
+        val out = LinkedHashSet<String>()
+        var h = host.lowercase()
+        while (true) {
+            e.procedural[h]?.let { out.addAll(it) }
+            val labels = h.split('.')
+            if (labels.size > 1) e.procedural[labels.dropLast(1).joinToString(".") + ".*"]?.let { out.addAll(it) }
+            val i = h.indexOf('.')
+            if (i < 0) break
+            h = h.substring(i + 1)
+        }
+        return out.toList()
     }
 
     // ---- matching ------------------------------------------------------------------------

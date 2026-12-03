@@ -105,6 +105,7 @@ class MainActivity : Activity() {
         if (Tabs.tabs.isEmpty()) Tabs.newTab()
 
         AdBlock.init()
+        Links.init()
         Scripts.watch()
         U.later(60_000) { Tabs.sleepTick() }
         Updater.onStart()

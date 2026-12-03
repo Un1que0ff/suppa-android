@@ -40,7 +40,14 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
         }
         if (Prefs.forceZoom) sb.append("\n;").append(FORCE_ZOOM)
         if (Prefs.adblock) {
-            sb.append("\n;").append(U.script("youtube.js") ?: "")
+            val data = AdBlock.scriptletData()
+            if (data.isNotEmpty()) {
+                sb.append("\n;").append(U.script("scriptlets.js") ?: "")
+                sb.append("\n;if(window.__acScriptlets){var __acD=$data;__acD.allow=${U.jarr(Prefs.allow)};window.__acScriptlets(__acD);}")
+            }
+            sb.append("\n;window.__bcYT={skip:${Prefs.ytSkip},shorts:${Prefs.ytShorts}};")
+            sb.append(U.script("youtube.js") ?: "")
+            if (Prefs.spotifyAds) sb.append("\n;").append(U.script("spotify.js") ?: "")
             val css = AdBlock.genericCss()
             if (css.isNotEmpty()) {
                 val allow = U.jarr(Prefs.allow)
@@ -50,6 +57,9 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
                 sb.append("(document.head||document.documentElement).appendChild(s);})();")
             }
         }
+        sb.append("\n;window.__acGoogle={webOnly:${Prefs.webOnly},accent:${U.jsStr(Prefs.accentColor())}};")
+        sb.append(U.script("google.js") ?: "")
+        if (Prefs.flash) sb.append("\n;window.__bcFlashOn=true;").append(U.script("flash.js") ?: "")
         sb.append(userScripts())
         return sb.toString().also { cached = it }
     }
@@ -72,6 +82,22 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
             sb.append("\n}catch(e){console.error('AndroidCraft user script ${f.name}:',e);}})();")
         }
         return sb.toString()
+    }
+
+    /** A tap at (x, y) in the page's own pixels, like a finger. */
+    private fun tap(v: WebView, x: Double, y: Double) {
+        if (x.isNaN() || y.isNaN() || x < 0 || y < 0 || x > v.width || y > v.height) return
+        val t0 = android.os.SystemClock.uptimeMillis()
+        val down = android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, x.toFloat(), y.toFloat(), 0)
+        val up = android.view.MotionEvent.obtain(t0, t0 + 40, android.view.MotionEvent.ACTION_UP, x.toFloat(), y.toFloat(), 0)
+        down.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        up.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        v.dispatchTouchEvent(down)
+        U.later(40) {
+            v.dispatchTouchEvent(up)
+            down.recycle()
+            up.recycle()
+        }
     }
 
     fun attach(t: Tab, v: WebView) {
@@ -97,6 +123,8 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
                     if (Prefs.adblock && !Prefs.isAllowed(pageHost) && host.isNotEmpty()) {
                         val css = AdBlock.cosmeticCss(host)
                         if (css.isNotEmpty()) reply.postMessage(U.obj("t" to "css", "css" to css).toString())
+                        val proc = AdBlock.proceduralFor(host)
+                        if (proc.isNotEmpty()) reply.postMessage(U.obj("t" to "proc", "rules" to U.jarr(proc)).toString())
                     }
                     if (Prefs.savePasswords && !tab.incognito && originStr.startsWith("http")) {
                         val items = Passwords.forOrigin(originStr)
@@ -108,6 +136,13 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
                     Passwords.offerSave(originStr, view.url ?: originStr, m.optString("user"), m.optString("pass"))
                 }
                 "own_touch" -> if (isMain) Gestures.veto()
+                // YouTube's Skip button ignores taps made by scripts: AndroidCraft taps it like a finger.
+                "yt_skip" -> if (isMain && Prefs.adblock && Prefs.ytSkip && (host == "youtube.com" || host.endsWith(".youtube.com"))) tap(view, m.optDouble("x"), m.optDouble("y"))
+                "web_only" -> if (isMain && host.contains("google.")) {
+                    Prefs.webOnly = m.optBoolean("on")
+                    Prefs.save()
+                    invalidate()
+                }
                 "reader" -> if (isMain) Reader.onMessage(tab, m)
                 "blob_data" -> Downloads.blobData(m.optString("token"), m.optString("data"), m.optString("name"))
             }
