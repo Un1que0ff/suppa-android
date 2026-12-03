@@ -126,7 +126,8 @@ object Bar {
             val fav = if (x.incognito || !x.favicon.startsWith("http")) "" else x.favicon
             list.put(U.obj("id" to x.id, "t" to tabTitle(x), "s" to st, "i" to x.incognito, "f" to fav, "g" to x.group))
         }
-        val url = t?.let { if (NewTab.isNewTab(it.url)) "" else it.url } ?: ""
+        // A PDF shows its own address (not the viewer's).
+        val url = t?.let { if (NewTab.isNewTab(it.url)) "" else Pdf.sourceOf(it.url) ?: it.url } ?: ""
         val host = U.hostOf(url)
         val ads = if (!Prefs.adblock) "off" else if (Prefs.isAllowed(host)) "site" else "on"
         val v = t?.view

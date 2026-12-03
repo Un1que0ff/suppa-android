@@ -32,6 +32,12 @@ object Pdf {
         return m == "application/pdf" || m == "application/x-pdf" || ((m.isEmpty() || m == "application/octet-stream") && name.lowercase().endsWith(".pdf"))
     }
 
+    /** The PDF's own address, for a viewer page (null for any other page). */
+    fun sourceOf(url: String): String? {
+        if (!url.startsWith("https://$HOST/")) return null
+        return try { Uri.parse(url).getQueryParameter("src")?.takeIf { it.startsWith("http") } } catch (_: Exception) { null }
+    }
+
     fun open(view: WebView, url: String, name: String) {
         view.loadUrl("https://$HOST/?src=" + Uri.encode(url) + "&name=" + Uri.encode(name))
     }
