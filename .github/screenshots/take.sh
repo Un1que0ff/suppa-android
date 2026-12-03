@@ -51,19 +51,20 @@ open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
 shot page 2
 
 # The ≡ menu.
-tap "Menu" 2 && shot menu 1
+tap "^menu" 2 && shot menu 1
 a shell input keyevent KEYCODE_BACK; sleep 1
 
 # The tabs screen (the tabs button says how many tabs are open).
-tap " tabs" 3 && shot tabs 1
-a shell input keyevent KEYCODE_BACK; sleep 2
+# (Its name is "4 tabs"; the star's "saved tabs bar" must not match.)
+tap "^[0-9]+ (incognito )?tabs$" 3 && shot tabs 1 && { a shell input keyevent KEYCODE_BACK; sleep 2; }
 
-# Reader mode, from the menu.
-tap "Menu" 2 && tap "Reader mode" 4 && shot reader 1
+# Reader mode, from the menu (on a fresh tab: a Back too many would leave the app).
+open_url "https://en.m.wikipedia.org/wiki/Web_browser" 12
+tap "^menu" 2 && tap "Reader mode" 4 && shot reader 1
 a shell input keyevent KEYCODE_BACK; sleep 2
 
 # A PDF in the tab.
-open_url "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" 15
+open_url "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf" 15
 shot pdf 2
 
 # Settings: appearance (languages) and privacy (filter lists).

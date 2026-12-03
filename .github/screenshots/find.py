@@ -2,15 +2,17 @@
 # text or content description contains the label (case-insensitive).
 import re, sys
 import xml.etree.ElementTree as ET
+# A label that starts with ^ is a regular expression (e.g. "^\\d+ tabs$").
 label = sys.argv[2].lower()
+rx = re.compile(label) if label.startswith('^') else None
 try:
     root = ET.parse(sys.argv[1]).getroot()
 except Exception:
     sys.exit(0)
 best = None
 for n in root.iter('node'):
-    t = (n.get('text') or '') + ' | ' + (n.get('content-desc') or '')
-    if label in t.lower():
+    texts = [(n.get('text') or '').lower(), (n.get('content-desc') or '').lower()]
+    if (rx and any(rx.search(t) for t in texts)) or (not rx and any(label in t for t in texts)):
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
         if not m:
             continue
