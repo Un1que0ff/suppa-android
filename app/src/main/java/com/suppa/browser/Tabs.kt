@@ -267,6 +267,7 @@ object Tabs {
     /** Opens [url] in [v]: tracking parts removed, an http:// site tried as https:// first. */
     fun go(v: WebView, url0: String) {
         val url = Links.clean(url0)
+        heading[v] = url
         val up = Links.upgrade(url)
         if (up != null) {
             upgraded[v] = url
@@ -307,6 +308,9 @@ object Tabs {
         val v = t.view ?: return
         t.view = null
         t.scripts.clear()
+        upgraded.remove(v)
+        pageUrl.remove(v)
+        heading.remove(v)
         container.removeView(v)
         try {
             v.stopLoading()
@@ -484,6 +488,7 @@ object Tabs {
                     view.loadUrl(cleaned)
                     return true
                 }
+                heading[view] = url
                 return false
             }
             if (scheme == "about" || scheme == "data" || scheme == "blob") return false
@@ -586,6 +591,11 @@ object Tabs {
             }
             val site = U.siteOf(err.url).ifEmpty { err.url }
             if (site in sslAllowed) { handler.proceed(); return }
+            // Something inside the page (an ad, an image of another site): not loaded,
+            // without a warning over the whole page (like Chrome). Only the page itself asks.
+            val errSite = U.siteOf(err.url)
+            val main = listOfNotNull(pageUrl[view], heading[view], view.url).map { U.siteOf(it) }
+            if (main.isNotEmpty() && errSite !in main) { handler.cancel(); return }
             val why = when (err.primaryError) {
                 SslError.SSL_EXPIRED -> "Its security certificate has expired."
                 SslError.SSL_IDMISMATCH -> "Its security certificate is for another site."
@@ -631,6 +641,9 @@ object Tabs {
     /** Sites whose certificate problem you accepted (until AndroidCraft closes, like Chrome). */
     private val sslAllowed = mutableSetOf<String>()
 
+    /** Where each view's page is going (a link tapped, an address typed): its certificate warning is the page's own. */
+    private val heading = java.util.concurrent.ConcurrentHashMap<WebView, String>()
+
     /** The main-frame address of each view (read on the request thread). */
     private val pageUrl = java.util.concurrent.ConcurrentHashMap<WebView, String>()
 
@@ -675,6 +688,8 @@ object Tabs {
         private var customCb: CustomViewCallback? = null
 
         override fun onShowCustomView(v: View, cb: CustomViewCallback) {
+            // Another video already full screen: it ends first.
+            customCb?.let { try { it.onCustomViewHidden() } catch (_: Exception) { } }
             MainActivity.act.showBar(false)
             custom = v
             customCb = cb
@@ -936,7 +951,8 @@ object Tabs {
         val act = activeTab()
         val activeIdx = if (act != null && !act.incognito) normal.indexOf(act) else 0
         val sb = StringBuilder("${activeIdx.coerceAtLeast(0)}\n")
-        normal.forEach { sb.append(it.url.replace('\n', ' ')).append('\n') }
+        // (a tab that has no address yet, e.g. a pop-up still opening, keeps its line)
+        normal.forEach { sb.append(it.url.ifEmpty { Prefs.home }.replace('\n', ' ')).append('\n') }
         val used = normal.map { it.group }.toSet()
         groups.filter { it.id in used }.forEach {
             sb.append("#group\t${it.id}\t${it.color}\t${if (it.collapsed) 1 else 0}\t${it.name.replace('\t', ' ').replace('\n', ' ')}\n")

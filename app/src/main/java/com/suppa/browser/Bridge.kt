@@ -33,7 +33,7 @@ window.chrome.webview={postMessage:send,
  removeEventListener:function(t,f){var i=L.indexOf(f);if(i>=0)L.splice(i,1);}};
 function hook(){var h=host();if(!h){setTimeout(hook,10);return;}
  h.onmessage=function(e){var d;try{d=JSON.parse(e.data);}catch(x){d=e.data;}
-  for(var i=0;i<L.slice().length;i++){try{L[i]({data:d});}catch(x){console.error(x);}}};
+  var C=L.slice();for(var i=0;i<C.length;i++){try{C[i]({data:d});}catch(x){console.error(x);}}};
  while(Q.length)h.postMessage(Q.shift());}
 hook();})();</script>"""
 

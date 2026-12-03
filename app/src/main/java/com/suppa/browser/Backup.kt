@@ -25,6 +25,7 @@ object Backup {
             U.bg {
                 var n = 0
                 History.checkpoint()
+                try {
                 U.ctx.contentResolver.openOutputStream(uri)?.use { os ->
                     ZipOutputStream(os).use { zip ->
                         fun add(entry: String, f: File) {
@@ -40,6 +41,11 @@ object Backup {
                             add("scripts/" + it.relativeTo(U.scriptsDir()).path.replace('\\', '/'), it)
                         }
                     }
+                }
+                } catch (e: Exception) {
+                    U.log("backup failed: $e")
+                    U.ui { Popup.message("Backup failed", e.message ?: "") }
+                    return@bg
                 }
                 U.ui { Popup.message("Backup ready", "$n files saved in $name.") }
             }
@@ -57,6 +63,7 @@ object Backup {
                 U.bg {
                     var n = 0
                     History.closeDb()
+                    try {
                     U.ctx.contentResolver.openInputStream(uri)?.use { ins ->
                         ZipInputStream(ins).use { zip ->
                             while (true) {
@@ -72,6 +79,10 @@ object Backup {
                                 n++
                             }
                         }
+                    }
+                    } catch (e: Exception) {
+                        // Not a backup (or unreadable): files written so far stay, AndroidCraft restarts with them.
+                        U.log("restore failed: $e")
                     }
                     U.log("backup restored: $n files")
                     U.ui { MainActivity.act.restart(saveSession = false) }

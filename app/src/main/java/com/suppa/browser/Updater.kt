@@ -89,7 +89,7 @@ object Updater {
             return
         }
         Popup.message("Downloading the update", "AndroidCraft downloads $name and then asks Android to install it.")
-        Downloads.internal(url, name) { uri ->
+        try { Downloads.internal(url, name) { uri ->
             if (uri == null) {
                 Popup.message("Update failed", "The download did not finish. Try again later.")
                 return@internal
@@ -97,7 +97,10 @@ object Updater {
             Tabs.saveSession()
             val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            act.startActivity(i)
+            try { act.startActivity(i) } catch (e: Exception) { Popup.message("Update failed", e.message ?: "") }
+        } } catch (e: Exception) {
+            U.log("update download: $e")
+            Tabs.newTab(PAGE)
         }
     }
 

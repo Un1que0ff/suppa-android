@@ -1093,12 +1093,15 @@ function showPage(id) {
   else if (S && S.platform === 'android' && p.hasAttribute('data-win') && !p.hasAttribute('data-android')) id = PAGES[0].id;
   else if (S && S.platform !== 'android' && p.hasAttribute('data-only-android')) id = PAGES[0].id;
   if (page === 'p-passwords' && id !== page) pwShown = {};
-  if (page === 'p-autofill' && id !== page) afEdit = null;   // an opened card number goes away   // shown passwords hide again
+  if (page === 'p-autofill' && id !== page) afEdit = null;   // an opened card number goes away
+  // The same page again (new settings arrived after a change): stay where you are on it.
+  const same = id === page && $(id).classList.contains('on');
   page = id;
   for (const x of PAGES) x.classList.toggle('on', x.id === id);
   document.querySelectorAll('#nav-list button').forEach((b) => b.classList.toggle('on', b.dataset.page === id));
   try { localStorage.setItem('settings-page', id); } catch (e) {}
   if (history.replaceState) history.replaceState(null, '', '#' + id.slice(2));
+  if (same) return;
   window.scrollTo(0, 0);
   if (id === 'p-passwords') pwRequest('list');
   if (id === 'p-autofill') afReq('list');

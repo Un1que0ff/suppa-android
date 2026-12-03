@@ -54,8 +54,16 @@ object Perms {
             val android = mutableListOf<String>()
             if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in want) android.add(Manifest.permission.CAMERA)
             if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in want) android.add(Manifest.permission.RECORD_AUDIO)
-            MainActivity.act.requestPerms(android.toTypedArray()) { ok ->
-                if (ok) req.grant(want.toTypedArray()) else req.deny()
+            MainActivity.act.requestPerms(android.toTypedArray()) { _ ->
+                // Only what Android allowed (camera allowed, microphone not: the camera only).
+                val ok = want.filter {
+                    when (it) {
+                        PermissionRequest.RESOURCE_VIDEO_CAPTURE -> has(Manifest.permission.CAMERA)
+                        PermissionRequest.RESOURCE_AUDIO_CAPTURE -> has(Manifest.permission.RECORD_AUDIO)
+                        else -> true
+                    }
+                }
+                if (ok.any { it != PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }) req.grant(ok.toTypedArray()) else req.deny()
             }
         }
         when (answer(origin, names)) {
