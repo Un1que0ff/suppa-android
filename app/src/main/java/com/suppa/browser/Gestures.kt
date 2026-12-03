@@ -138,7 +138,6 @@ object Gestures {
         if (multi) return
         val fy = e.rawY - downRawY
         val fx = e.rawX - downRawX
-        U.log("bar: swipe fy=$fy fx=$fx scrolled=$scrollSum")
         if (abs(fy) < U.dp(24f) || abs(fy) < 1.5f * abs(fx)) return
         val canScroll = v.canScrollVertically(1) || v.canScrollVertically(-1)
         if (fy < 0) {

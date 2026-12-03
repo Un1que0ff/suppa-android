@@ -212,9 +212,10 @@ class MainActivity : Activity() {
     private fun bottomFull(): Float = if (holeBottom > 0.5f) holeBottom + navInset else navReserve.toFloat()
 
     private fun canHideBar() = Prefs.hideBar && !fullscreen && !typing && !keyboardUp && !Find.isOpen() &&
-        !Switcher.isOpen() && !Popup.isOpen() && (holeTop >= 1f || holeBottom >= 1f)
+        !Switcher.isOpen() && !Popup.isShown() && (holeTop >= 1f || holeBottom >= 1f)
 
     fun barShown() = barTarget == 0f
+    private var barLogAt = 0L
 
     /** The page over the whole stage (slid below the bar): hiding on, not typing an address, no keyboard. */
     private fun expandedLayout() = Prefs.hideBar && !typing && !keyboardUp
@@ -266,10 +267,9 @@ class MainActivity : Activity() {
     /** Hides the bar (swiped up, or asked for). */
     fun hideBar() {
         if (!canHideBar()) {
-            U.log("bar: can't hide (setting=${Prefs.hideBar} full=$fullscreen typing=$typing kb=$keyboardUp find=${Find.isOpen()} tabs=${Switcher.isOpen()} popup=${Popup.isOpen()} hole=$holeTop/$holeBottom)")
+            if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: can't hide (setting=${Prefs.hideBar} full=$fullscreen typing=$typing kb=$keyboardUp find=${Find.isOpen()} tabs=${Switcher.isOpen()} popup=${Popup.isOpen()} hole=$holeTop/$holeBottom)") }
             return
         }
-        U.log("bar: hide")
         animateBar(1f)
     }
 

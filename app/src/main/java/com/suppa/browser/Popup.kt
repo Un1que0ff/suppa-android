@@ -126,6 +126,9 @@ object Popup {
 
     fun isOpen() = visible || onPick != null
 
+    /** A popup is on the screen right now. */
+    fun isShown() = visible
+
     private fun showMsg(items: List<Item>): String = U.obj(
         "type" to "show", "items" to JSONArray().apply { items.forEach { put(it.json()) } }, "dark" to Prefs.dark,
         "maxw" to ((stage.width - stage.paddingLeft - stage.paddingRight) / (Bridge.scale() * U.density()) - 16).toInt(),
