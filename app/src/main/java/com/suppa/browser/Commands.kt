@@ -72,6 +72,7 @@ object Commands {
             "sleep_now" -> Tabs.unloadBackground()
             "update" -> act.restart()
             "restart" -> act.restart()
+            "donate" -> Tabs.newTab("https://www.buymeacoffee.com/Un1que0ff")
             "log" -> Popup.message("Log", U.readLog().lines().takeLast(40).joinToString("\n"))
             "check_update" -> Updater.check(manual = true)
             "whats_new" -> Updater.whatsNew(U.version())

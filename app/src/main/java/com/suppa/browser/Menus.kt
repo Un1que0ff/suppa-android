@@ -86,7 +86,7 @@ object Menus {
             Item(22, "About AndroidCraft"),
             Item.sep(),
             Item(23, "Exit"),
-        )
+        ).let { if (Prefs.showDonate) it + listOf(Item.sep(), Item(24, "Buy me a coffee")) else it }
         Popup.show("main", items, x, y) { id ->
             when (id?.toInt()) {
                 1 -> Commands.run("forward")
@@ -112,6 +112,7 @@ object Menus {
                 21 -> Commands.run("log")
                 22 -> Commands.run("about")
                 23 -> Commands.run("exit")
+                24 -> Commands.run("donate")
                 30 -> Commands.run("zoom_in")
                 31 -> Commands.run("zoom_out")
                 32 -> Commands.run("zoom_reset")

@@ -71,6 +71,10 @@ object Prefs {
     var webOnly = false
     /** Old Flash content (.swf) plays with Ruffle. */
     var flash = true
+    /** Interface language: "auto" (the phone's), "en", "ru", "de", "es" or "zh". */
+    var language = "auto"
+    /** "Buy me a coffee" at the end of the ≡ menu. */
+    var showDonate = true
     /** Cookie popups: "necessary" (Reject all / only necessary) or "all" (Accept all). */
     var cookieMode = "necessary"
     var readerFont = "serif"
@@ -275,6 +279,8 @@ object Prefs {
                 "spotify_ads" -> spotifyAds = v != "0"
                 "web_only" -> webOnly = v != "0"
                 "flash" -> flash = v != "0"
+                "language" -> language = v.ifEmpty { "auto" }
+                "show_donate" -> showDonate = v != "0"
                 "https_first" -> httpsFirst = v != "0"
                 "reader_font" -> readerFont = if (v == "sans") "sans" else "serif"
                 "reader_size" -> readerSize = (n ?: 20).coerceIn(14, 32)
@@ -335,6 +341,8 @@ object Prefs {
         kv("spotify_ads", b(spotifyAds))
         kv("web_only", b(webOnly))
         kv("flash", b(flash))
+        kv("language", language)
+        kv("show_donate", b(showDonate))
         kv("https_first", b(httpsFirst))
         kv("cookie_mode", cookieMode)
         kv("reader_font", readerFont)

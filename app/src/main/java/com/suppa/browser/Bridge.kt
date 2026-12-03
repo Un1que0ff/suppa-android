@@ -76,6 +76,8 @@ hook();})();</script>"""
         val host = uri.host ?: return null
         if (uri.scheme != "https" || !host.startsWith("suppa.")) return null
         val path = (uri.path ?: "/").trimStart('/')
+        // The interface languages, for every page.
+        if (path == "i18n.js" || path == "lang.json") return file(path)
         return when (host) {
             "suppa.ui" -> {
                 if (path.startsWith("thumb/")) {
@@ -121,8 +123,11 @@ hook();})();</script>"""
         } else {
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         }
+        // The interface language: i18n.js translates the page's English text as it appears.
+        val lang = I18n.lang()
+        val i18n = if (lang == "en") "" else "<script src=\"/i18n.js\"></script><script>SuppaI18n.set('$lang')</script>"
         val i = text.indexOf("<head>")
-        val out = if (i >= 0) text.substring(0, i + 6) + vp + SHIM + text.substring(i + 6) else vp + SHIM + text
+        val out = if (i >= 0) text.substring(0, i + 6) + vp + SHIM + i18n + text.substring(i + 6) else vp + SHIM + i18n + text
         return WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(out.toByteArray()))
     }
 

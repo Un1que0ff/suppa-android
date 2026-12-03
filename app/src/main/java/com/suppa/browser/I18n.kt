@@ -1,0 +1,42 @@
+package com.suppa.browser
+
+import org.json.JSONObject
+import java.util.Locale
+
+/**
+ * Interface languages (English, Русский, Deutsch, Español, 中文), from BrowserCraft:
+ * the English text is the key and scripts/lang.json has the translations.
+ * AndroidCraft's own pages translate themselves with i18n.js (Bridge puts it in
+ * every page); [t] is for the few texts Android draws itself (text fields, notices).
+ */
+object I18n {
+    private var dict: JSONObject? = null
+    private var loaded = ""
+
+    /** Languages offered in Settings: code to name. */
+    fun languages(): List<Pair<String, String>> {
+        val l = all()?.optJSONObject("languages") ?: return listOf("en" to "English")
+        return l.keys().asSequence().map { it to l.optString(it) }.toList()
+    }
+
+    private fun all(): JSONObject? = try { JSONObject(U.script("lang.json") ?: "{}") } catch (_: Exception) { null }
+
+    /** The phone's language, if AndroidCraft has it (else English). */
+    fun phoneLang(): String {
+        val p = Locale.getDefault().language.lowercase()
+        return if (languages().any { it.first == p }) p else "en"
+    }
+
+    /** The language in use: Settings, or the phone's for "auto". */
+    fun lang(): String = if (Prefs.language == "auto") phoneLang() else Prefs.language
+
+    fun t(s: String): String {
+        val l = lang()
+        if (l == "en") return s
+        if (loaded != l) {
+            dict = all()?.optJSONObject(l)
+            loaded = l
+        }
+        return dict?.optString(s)?.takeIf { it.isNotEmpty() } ?: s
+    }
+}

@@ -40,6 +40,8 @@ object PagesHost {
         "hide_bar" to Prefs.hideBar, "pull_refresh" to Prefs.pullRefresh, "swipe_tabs" to Prefs.swipeTabs,
         "dark_pages" to Prefs.darkPages, "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
         "https_first" to Prefs.httpsFirst, "cookie_mode" to Prefs.cookieMode, "flash" to Prefs.flash, "web_only" to Prefs.webOnly,
+        "language" to Prefs.language, "lang" to I18n.lang(), "phone_lang" to I18n.phoneLang(), "show_donate" to Prefs.showDonate,
+        "languages" to U.jarr(I18n.languages().map { U.jarr(listOf(it.first, it.second)) }),
         "adblock_options" to U.obj(
             "yt_skip" to Prefs.ytSkip, "yt_shorts" to Prefs.ytShorts, "spotify_ads" to Prefs.spotifyAds,
             "lists" to U.jarr(AdBlock.CATALOGUE.map { l ->
@@ -156,6 +158,16 @@ object PagesHost {
             "force_zoom" -> { Prefs.forceZoom = b; content = true }
             "clean_links" -> Prefs.cleanLinks = b
             "flash" -> { Prefs.flash = b; content = true }
+            "show_donate" -> Prefs.showDonate = b
+            "language" -> {
+                val l = if (text == "auto" || I18n.languages().any { it.first == text }) text else "auto"
+                if (l == Prefs.language) return
+                Prefs.language = l
+                Prefs.save()
+                // Every page and menu in the new language: AndroidCraft starts again with the same tabs.
+                U.later(300) { MainActivity.act.restart() }
+                return
+            }
             "web_only" -> { Prefs.webOnly = b; content = true }
             "yt_skip" -> { Prefs.ytSkip = b; content = true }
             "yt_shorts" -> { Prefs.ytShorts = b; content = true }

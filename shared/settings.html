@@ -183,6 +183,17 @@
 
   <!-- Each .page is one tab on the left. -->
   <div class="page" id="p-appearance" data-title="Appearance">
+    <section data-only-android>
+      <h2>Language</h2>
+      <div class="row">
+        <div class="label">Language<small>Language of menus, settings and AndroidCraft's pages. Automatic = the phone's language. AndroidCraft restarts to change it</small></div>
+        <select id="language" class="notr"></select>
+      </div>
+      <div class="row">
+        <div class="label">Show "Buy me a coffee" in the menu<small>At the end of the ≡ menu. AndroidCraft is free; a coffee helps it grow</small></div>
+        <label class="sw"><input type="checkbox" id="show_donate"><span></span></label>
+      </div>
+    </section>
     <section>
       <h2>Theme</h2>
       <div class="row">
@@ -740,8 +751,15 @@ function chipList(box, items, label, onRemove) {
   }
 }
 function renderBrowsing() {
-  for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only']) $(k).checked = !!S[k];
+  for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) $(k).checked = !!S[k];
   renderAdblock();
+  const ls = $('language');
+  if (S.languages && !ls.options.length) {
+    const phone = (S.languages.find((x) => x[0] === S.phone_lang) || ['en', 'English'])[1];
+    ls.add(new Option((window.SuppaI18n ? SuppaI18n.t('Automatic') : 'Automatic') + ' (' + phone + ')', 'auto'));
+    for (const [code, name] of S.languages) ls.add(new Option(name, code));
+  }
+  ls.value = S.language || 'auto';
   $('cookie_mode').value = S.cookie_mode || 'necessary';
   const pa = S.popup_allow || [], ha = S.http_allow || [], sp = S.site_perms || [];
   $('popup-row').querySelector('small').style.display = pa.length ? 'none' : '';
@@ -751,7 +769,8 @@ function renderBrowsing() {
   $('perm-row').style.display = sp.length ? '' : 'none';
   chipList($('site_perms'), sp, (p) => p.site + ': ' + p.what + (p.allow ? ' allowed' : ' blocked'), (p) => set('site_perm_remove', p.key));
 }
-for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only']) {
+$('language').addEventListener('change', () => set('language', $('language').value));
+for (const k of ['hide_bar', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) {
   $(k).addEventListener('change', () => set(k, $(k).checked));
 }
 

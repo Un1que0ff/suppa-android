@@ -266,9 +266,9 @@ object Popup {
     fun prompt(title: String, value: String, cb: (String?) -> Unit) {
         val f = field("", value)
         var done = false
-        themedDialog().setTitle(title).setView(box(f))
+        themedDialog().setTitle(I18n.t(title)).setView(box(f))
             .setPositiveButton("OK") { _, _ -> done = true; cb(f.text.toString()) }
-            .setNegativeButton("Cancel") { _, _ -> }
+            .setNegativeButton(I18n.t("Cancel")) { _, _ -> }
             .setOnDismissListener { if (!done) cb(null) }
             .show()
         f.requestFocus()
@@ -276,12 +276,12 @@ object Popup {
 
     /** A site asks for a user name and password (HTTP sign-in). */
     fun login(host: String, cb: (String?, String?) -> Unit) {
-        val u = field("User name")
-        val p = field("Password", password = true)
+        val u = field(I18n.t("User name"))
+        val p = field(I18n.t("Password"), password = true)
         var done = false
         themedDialog().setTitle("Sign in to $host").setView(box(u, p))
-            .setPositiveButton("Sign in") { _, _ -> done = true; cb(u.text.toString(), p.text.toString()) }
-            .setNegativeButton("Cancel") { _, _ -> }
+            .setPositiveButton(I18n.t("Sign in")) { _, _ -> done = true; cb(u.text.toString(), p.text.toString()) }
+            .setNegativeButton(I18n.t("Cancel")) { _, _ -> }
             .setOnDismissListener { if (!done) cb(null, null) }
             .show()
     }
