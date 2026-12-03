@@ -62,7 +62,7 @@ Escrito en Kotlin sobre **Android System WebView**, el motor Chromium que usa Ch
 
 ### Tu aspecto
 - **Idiomas**: English, Русский, Deutsch, Español, 中文 (Ajustes → Apariencia; *Automático* sigue al teléfono).
-- Tema más oscuro / oscuro / claro / más claro, un tinte sobre toda la interfaz, cualquier color de acento, cualquier color de la interfaz, esquinas redondas o squircle, cinco estilos de iconos, escala de la interfaz. **El icono de la app toma tu color de acento.**
+- Tema OLED (negro puro) / más oscuro / oscuro / claro / más claro, un tinte sobre toda la interfaz, cualquier color de acento, cualquier color de la interfaz, esquinas redondas o squircle, cinco estilos de iconos, escala de la interfaz. **El icono de la app toma tu color de acento.**
 - Barra de direcciones arriba o abajo.
 
 Además: historial, descargas, marcadores con carpetas, buscar en la página, sitio de escritorio, tamaño del texto, sitios web oscuros, zoom en cualquier sitio, copia de seguridad y restauración, importación y exportación de contraseñas, navegador predeterminado, actualizaciones desde GitHub con **Novedades**, tus propios scripts de usuario y archivos de interfaz (`Android/data/com.suppa.browser/files/scripts`).

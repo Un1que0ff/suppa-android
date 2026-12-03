@@ -62,7 +62,7 @@ Geschrieben in Kotlin auf **Android System WebView**, der Chromium-Engine, die a
 
 ### Ihr Aussehen
 - **Sprachen**: English, Русский, Deutsch, Español, 中文 (Einstellungen → Darstellung; *Automatisch* folgt dem Telefon).
-- Dunkler / dunkel / hell / heller, ein Farbton über der ganzen Oberfläche, jede Akzentfarbe, jede Oberflächenfarbe, runde oder Squircle-Ecken, fünf Symbolstile, Oberflächengröße. **Das App-Symbol nimmt Ihre Akzentfarbe an.**
+- OLED (reines Schwarz) / dunkler / dunkel / hell / heller, ein Farbton über der ganzen Oberfläche, jede Akzentfarbe, jede Oberflächenfarbe, runde oder Squircle-Ecken, fünf Symbolstile, Oberflächengröße. **Das App-Symbol nimmt Ihre Akzentfarbe an.**
 - Adressleiste oben oder unten.
 
 Außerdem: Verlauf, Downloads, Lesezeichen mit Ordnern, Suche auf der Seite, Desktop-Website, Textgröße, dunkle Websites, Zoomen auf jeder Seite, Sicherung und Wiederherstellung, Passwort-Import und -Export, Standardbrowser, Updates von GitHub mit **Neuigkeiten**, eigene Benutzerskripte und Oberflächendateien (`Android/data/com.suppa.browser/files/scripts`).

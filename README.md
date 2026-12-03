@@ -19,7 +19,7 @@ Written in Kotlin on top of **Android System WebView**, the Chromium engine Chro
 | | | |
 |---|---|---|
 | ![A page in the dark theme](docs/screenshots/page.png) | ![The tabs screen](docs/screenshots/tabs.png) | ![The menu](docs/screenshots/menu.png) |
-| **A page** - it gets the whole screen; the address bar hides while you scroll | **The tabs screen** - every tab as a tile with a picture of its page | **The ≡ menu** - in the browser's theme |
+| **A page** - it gets the whole screen; the address bar slides away with your finger while you scroll | **The tabs screen** - every tab as a tile with a picture of its page | **The ≡ menu** - in the browser's theme |
 | ![Reader mode](docs/screenshots/reader.png) | ![A PDF in the tab](docs/screenshots/pdf.png) | ![Settings - ad blocker](docs/screenshots/settings-privacy.png) |
 | **Reader mode** - just the article, in your theme | **PDF files open in the tab** (PDF.js) | **Settings -> Privacy** - the ad blocker's filter lists, YouTube and Spotify |
 
@@ -62,7 +62,7 @@ Written in Kotlin on top of **Android System WebView**, the Chromium engine Chro
 
 ### Your look
 - **Languages**: English, Русский, Deutsch, Español, 中文 (Settings -> Appearance; *Automatic* follows the phone).
-- Darker / dark / light / lighter theme, a tint over the whole interface, any accent colour, every interface colour, round or squircle corners, five icon styles, interface scale. **The app icon takes your accent colour.**
+- OLED (pure black) / darker / dark / light / lighter theme, a tint over the whole interface, any accent colour, every interface colour, round or squircle corners, five icon styles, interface scale. **The app icon takes your accent colour.**
 - Address bar at the top or the bottom.
 
 Also: history, downloads, bookmarks with folders, find in page, desktop site, text size, dark websites, zoom on every site, backup and restore, password import and export, default browser, updates from GitHub with **What's new**, your own user scripts and interface files (`Android/data/com.suppa.browser/files/scripts`).
