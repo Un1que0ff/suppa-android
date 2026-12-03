@@ -83,6 +83,7 @@ object Updater {
     var pending: Release? = null
         private set
     private var installing = false
+    private var installingAt = 0L
 
     /** Update (≡ or the button): the new version found on GitHub. */
     fun installPending() {
@@ -102,11 +103,14 @@ object Updater {
             }
             return
         }
+        // A download that never reported back (cancelled in the notification...): start again.
+        if (installing && System.currentTimeMillis() - installingAt > 120_000) installing = false
         if (installing) {
             Popup.message("Downloading the update", "The update is already downloading. Android asks to install it when it is done.")
             return
         }
         installing = true
+        installingAt = System.currentTimeMillis()
         Popup.message("Downloading the update", "AndroidCraft downloads $name and then asks Android to install it.")
         try {
             // An older download of the same file would make Android save this one under another name.

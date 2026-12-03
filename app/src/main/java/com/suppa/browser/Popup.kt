@@ -140,7 +140,8 @@ object Popup {
         reorder: ((Int, Int) -> Unit)? = null, pick: (Long?) -> Unit,
     ) {
         // Tapping the button of the menu that was just closed by that tap: stays closed.
-        if (!visible && key == hiddenKey && System.currentTimeMillis() - hiddenAt < 350) return
+        // (Not a popup opened by a choice in the one that just closed: "Update now" -> "Downloading...".)
+        if (!picking && !visible && key == hiddenKey && System.currentTimeMillis() - hiddenAt < 350) return
         if (onPick != null) finish(null, notify = true)
         this.key = key
         ax = x
@@ -173,8 +174,14 @@ object Popup {
         val cb = onPick
         onPick = null
         onReorder = null
-        if (notify) cb?.invoke(id)
+        if (notify && cb != null) {
+            picking = true
+            try { cb(id) } finally { picking = false }
+        }
     }
+
+    /** A choice's code is running: popups it opens are shown. */
+    private var picking = false
 
     private fun place(wCss: Double, hCss: Double) {
         val f = Bridge.scale() * U.density()
