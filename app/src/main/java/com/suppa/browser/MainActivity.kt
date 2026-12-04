@@ -398,6 +398,13 @@ class MainActivity : Activity() {
             t != null && t.fromApp -> { Tabs.closeTab(Tabs.active); moveTaskToBack(true) }
             // Opened from another tab: closing it goes back there (like Chrome).
             t != null && t.openerId != 0 && Tabs.byId(t.openerId) != null -> Tabs.closeTab(Tabs.active)
+            // No page to go back to: the tab closes and a new main page takes its place.
+            t != null && !NewTab.isNewTab(t.url) && t.url != Prefs.home -> {
+                val i = Tabs.active
+                Tabs.newTab(null, true, t.incognito, i + 1)
+                Tabs.closeTab(i)
+            }
+            // Already on an empty main page: AndroidCraft goes to the background.
             else -> moveTaskToBack(true)
         }
     }
