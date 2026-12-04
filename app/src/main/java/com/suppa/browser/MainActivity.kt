@@ -250,9 +250,11 @@ class MainActivity : Activity() {
         } else if (pages.clipBounds != null) pages.clipBounds = null
     }
 
-    private fun animateBar(to: Float) {
+    private fun animateBar(to: Float, force: Boolean = false) {
         // Already on its way there: let it finish.
         if (barTarget == to && (barAnim?.isRunning == true || Math.abs(barF - to) < 0.001f)) return
+        // Just moved the other way: it stays a moment (never back and forth).
+        if (!force && System.currentTimeMillis() - barMovedAt < 500) { U.log("bar: too soon, stays"); return }
         barTarget = to
         barHidden = to == 1f
         barMovedAt = System.currentTimeMillis()
@@ -275,10 +277,10 @@ class MainActivity : Activity() {
     }
 
     /** Swiped down, at the top, a new page, another tab...: the bar comes back. */
-    fun showBar(animate: Boolean) {
+    fun showBar(animate: Boolean, force: Boolean = false) {
         if (barTarget == 0f && barF == 0f) return
         if (!animate) U.log("bar: show (at once, from ${Throwable().stackTrace.getOrNull(1)})")
-        if (animate) animateBar(0f)
+        if (animate) animateBar(0f, force)
         else {
             barAnim?.cancel()
             barF = 0f

@@ -142,9 +142,10 @@ object Gestures {
         val canScroll = v.canScrollVertically(1) || v.canScrollVertically(-1)
         if (fy < 0) {
             // The page scrolled down, or it can't scroll at all (the bar is the only thing to move).
-            if (scrollSum > 0 || (!canScroll && vetoAt < downAt)) { U.log("bar: hide (swipe fy=$fy scrolled=$scrollSum)"); act.hideBar() }
+            // The page scrolled down, it is at its end, or it can't scroll at all.
+            if (scrollSum > 0 || (!v.canScrollVertically(1) && vetoAt < downAt) || (!canScroll && vetoAt < downAt)) { U.log("bar: hide (swipe fy=$fy scrolled=$scrollSum)"); act.hideBar() }
         } else {
-            if (scrollSum < 0 || !v.canScrollVertically(-1) || (!canScroll && vetoAt < downAt)) { U.log("bar: show (swipe down fy=$fy scrolled=$scrollSum top=${!v.canScrollVertically(-1)})"); act.showBar(true) }
+            if (scrollSum < 0 || (!v.canScrollVertically(-1) && vetoAt < downAt) || (!canScroll && vetoAt < downAt)) { U.log("bar: show (swipe down fy=$fy scrolled=$scrollSum top=${!v.canScrollVertically(-1)})"); act.showBar(true) }
         }
     }
 
@@ -153,14 +154,14 @@ object Gestures {
         if (Tabs.activeView() !== v || dy == 0) return
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
-        if (y <= 0) { if (!act.barShown()) U.log("bar: show (top y=$y dy=$dy)"); act.showBar(true); return }
+        if (y <= 0) { if (!act.barShown()) U.log("bar: show (top y=$y dy=$dy)"); act.showBar(true, force = true); return }
         // Only your fling, not the page moving by itself.
         if (System.currentTimeMillis() - lastTouch > 2500) return
         if ((dy > 0) != (flingSum > 0)) flingSum = 0
         flingSum += dy
         val need = U.dp(48f)
         if (flingSum > need && act.barShown()) act.hideBar()
-        else if (flingSum < -need && !act.barShown()) { U.log("bar: show (fling up $flingSum)"); act.showBar(true) }
+        // (A fling never brings the bar back: only a swipe down does, or the top of the page.)
     }
 
     fun isTouching() = touching
