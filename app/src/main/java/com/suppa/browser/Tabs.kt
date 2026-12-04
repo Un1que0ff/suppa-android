@@ -46,6 +46,8 @@ class Tab(val id: Int, var url: String, val incognito: Boolean) {
     var group = 0
     var blocked = 0
     var openerId = 0
+    /** Its back/forward pages from last time (saved WebView state), until its page loads again. */
+    var history: ByteArray? = null
     var lastActive = System.currentTimeMillis()
     var desktop = false
     var thumb: ByteArray? = null
@@ -261,7 +263,33 @@ object Tabs {
     // ---- WebViews ----------------------------------------------------------------------
 
     private fun load(t: Tab, v: WebView) {
+        // Back to where it was, with its earlier pages: Back goes one page back, as before the restart.
+        t.history?.let { bytes ->
+            t.history = null
+            val ok = try {
+                val p = android.os.Parcel.obtain()
+                try {
+                    p.unmarshall(bytes, 0, bytes.size)
+                    p.setDataPosition(0)
+                    val b = android.os.Bundle.CREATOR.createFromParcel(p)
+                    b.classLoader = WebView::class.java.classLoader
+                    v.restoreState(b) != null
+                } finally { p.recycle() }
+            } catch (e: Exception) { U.log("tabs: history not restored ($e)"); false }
+            if (ok) { heading[v] = t.url; return }
+        }
         go(v, t.url.ifEmpty { Prefs.home })
+    }
+
+    /** A tab's back/forward pages as bytes (to keep them over a restart). */
+    private fun historyOf(t: Tab): ByteArray? {
+        val v = t.view ?: return t.history
+        return try {
+            val b = android.os.Bundle()
+            if (v.saveState(b) == null) return null
+            val p = android.os.Parcel.obtain()
+            try { b.writeToParcel(p, 0); p.marshall() } finally { p.recycle() }
+        } catch (_: Exception) { null }
     }
 
     /** Opens [url] in [v]: tracking parts removed, an http:// site tried as https:// first. */
@@ -963,6 +991,14 @@ object Tabs {
             if (t.title.isNotEmpty()) sb.append("#tabtitle\t$i\t${t.title.replace('\t', ' ').replace('\n', ' ')}\n")
         }
         U.writeAtomic(sessionFile(), sb.toString())
+        // Each tab's earlier pages, so Back still goes back after a restart.
+        val hist = normal.map { historyOf(it) }
+        val hdir = File(U.ctx.filesDir, "history")
+        U.bg {
+            hdir.mkdirs()
+            hdir.listFiles()?.forEach { it.delete() }
+            hist.forEachIndexed { i, h -> if (h != null && h.size < 2_000_000) File(hdir, "$i.bin").writeBytes(h) }
+        }
         // Thumbnails of the saved tabs, so the grid has pictures after a restart.
         val dir = File(U.ctx.cacheDir, "thumbs")
         U.bg {
@@ -984,6 +1020,7 @@ object Tabs {
         urls.forEachIndexed { i, u ->
             val t = Tab(nextId++, u, false)
             File(dir, "$i.jpg").takeIf { it.isFile }?.let { t.thumb = it.readBytes() }
+            File(U.ctx.filesDir, "history/$i.bin").takeIf { it.isFile }?.let { t.history = try { it.readBytes() } catch (_: Exception) { null } }
             tabs.add(t)
         }
         for (line in lines.filter { it.startsWith("#") }) {
