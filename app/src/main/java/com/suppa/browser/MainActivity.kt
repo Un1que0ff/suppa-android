@@ -284,7 +284,8 @@ class MainActivity : Activity() {
     }
 
     /** Hides the bar (swiped up, or asked for). */
-    fun hideBar() {
+    fun hideBar(retry: Boolean = false) {
+        if (!retry) hideWaitFrom = android.os.SystemClock.uptimeMillis()
         if (!canHideBar()) {
             if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: can't hide (setting=${Prefs.hideBar} full=$fullscreen typing=$typing kb=$keyboardUp find=${Find.isOpen()} tabs=${Switcher.isOpen()} popup=${Popup.isOpen()} hole=$holeTop/$holeBottom)") }
             return
@@ -296,11 +297,29 @@ class MainActivity : Activity() {
             if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: stays (only ${y}px above, needs ${Math.round(holeTop)})") }
             return
         }
+        // Still moving after you let go: wait until it stops. Scrolling it back while a fling
+        // pushes it against the end of the page makes the text shake.
+        if (Gestures.settling()) {
+            if (android.os.SystemClock.uptimeMillis() - hideWaitFrom < 3000) {
+                if (!hideWaiting) {
+                    hideWaiting = true
+                    stage.postDelayed(hideRetry, 60)
+                }
+                return
+            }
+        }
+        hideWaiting = false
         animateBar(1f, keep = true)
     }
+    private var hideWaiting = false
+    private var hideWaitFrom = 0L
+    // (Your finger is back on the page: that swipe decides when you let go.)
+    private val hideRetry = Runnable { if (hideWaiting) { hideWaiting = false; if (!Gestures.isTouching()) hideBar(retry = true) } }
 
     /** Swiped down, at the top, a new page, another tab...: the bar comes back. */
     fun showBar(animate: Boolean, force: Boolean = false, keep: Boolean = false) {
+        // A hide waiting for the page to stop is called off.
+        if (hideWaiting) { hideWaiting = false; stage.removeCallbacks(hideRetry) }
         if (barTarget == 0f && barF == 0f) return
         if (!animate) U.log("bar: show (at once, from ${Throwable().stackTrace.getOrNull(1)})")
         if (animate) animateBar(0f, force, keep)

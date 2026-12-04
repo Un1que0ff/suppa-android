@@ -58,6 +58,10 @@ object Gestures {
     lateinit var indicator: PullIndicator
     /** AndroidCraft itself scrolls the page (keeping the text still while the bar moves). */
     @JvmStatic var selfScroll = false
+    /** When the page last scrolled by itself or by your finger (not by AndroidCraft). */
+    var lastScrollAt = 0L
+    /** The page is still moving after you let go (a fling). */
+    fun settling() = !touching && android.os.SystemClock.uptimeMillis() - lastScrollAt < 90
 
     private fun slop() = ViewConfiguration.get(MainActivity.act).scaledTouchSlop
 
@@ -154,6 +158,7 @@ object Gestures {
     /** The page scrolled: the bar waits while your finger is down; a fling far enough one way moves it. */
     fun onScroll(v: WebView, y: Int, dy: Int) {
         if (Tabs.activeView() !== v || dy == 0 || selfScroll) return
+        lastScrollAt = android.os.SystemClock.uptimeMillis()
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
         if (y <= 0) { if (!act.barShown()) U.log("bar: show (top y=$y dy=$dy)"); act.showBar(true, force = true); return }
