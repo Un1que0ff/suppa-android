@@ -289,6 +289,13 @@ class MainActivity : Activity() {
             if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: can't hide (setting=${Prefs.hideBar} full=$fullscreen typing=$typing kb=$keyboardUp find=${Find.isOpen()} tabs=${Switcher.isOpen()} popup=${Popup.isOpen()} hole=$holeTop/$holeBottom)") }
             return
         }
+        // Only with room above (scrolled at least the bar's height): the page then scrolls back
+        // as the bar slides, so the text stays still. Near the top it would jump: the bar stays.
+        val y = Tabs.activeView()?.scrollY ?: 0
+        if (y < Math.round(holeTop)) {
+            if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: stays (only ${y}px above, needs ${Math.round(holeTop)})") }
+            return
+        }
         animateBar(1f, keep = true)
     }
 
