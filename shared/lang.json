@@ -7,6 +7,9 @@
   "zh": "中文"
  },
  "ru": {
+  "Restarts AndroidCraft and loads changes from the scripts folder": "Перезапускает AndroidCraft и загружает изменения из папки scripts",
+  "Copies the built-in files (ui.css, menu.html, tabs.html...) to the scripts folder, where you can change them": "Копирует встроенные файлы (ui.css, menu.html, tabs.html...) в папку scripts, где их можно изменить",
+  "%1 of %2 filter lists updated - %3 rules.": "Обновлено списков фильтров: %1 из %2 — %3 правил.",
   "Settings": "Настройки",
   "Start page": "Стартовая страница",
   "New tabs and Home button open": "Новые вкладки и кнопка «Домой» открывают",
@@ -777,6 +780,9 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Пока вы вводите адрес, поисковик предлагает запросы (он получает то, что вы вводите; никогда во вкладках инкогнито)"
  },
  "de": {
+  "Restarts AndroidCraft and loads changes from the scripts folder": "Startet AndroidCraft neu und lädt Änderungen aus dem Ordner scripts",
+  "Copies the built-in files (ui.css, menu.html, tabs.html...) to the scripts folder, where you can change them": "Kopiert die eingebauten Dateien (ui.css, menu.html, tabs.html...) in den Ordner scripts, wo Sie sie ändern können",
+  "%1 of %2 filter lists updated - %3 rules.": "%1 von %2 Filterlisten aktualisiert – %3 Regeln.",
   "Settings": "Einstellungen",
   "Start page": "Startseite",
   "New tabs and Home button open": "Neue Tabs und die Startschaltfläche öffnen",
@@ -1547,6 +1553,9 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Während Sie eine Adresse eingeben, schlägt Ihre Suchmaschine Suchen vor (sie erhält, was Sie eingeben; nie in Inkognito-Tabs)"
  },
  "es": {
+  "Restarts AndroidCraft and loads changes from the scripts folder": "Reinicia AndroidCraft y carga los cambios de la carpeta scripts",
+  "Copies the built-in files (ui.css, menu.html, tabs.html...) to the scripts folder, where you can change them": "Copia los archivos integrados (ui.css, menu.html, tabs.html...) a la carpeta scripts, donde puedes cambiarlos",
+  "%1 of %2 filter lists updated - %3 rules.": "%1 de %2 listas de filtros actualizadas: %3 reglas.",
   "Settings": "Ajustes",
   "Start page": "Página de inicio",
   "New tabs and Home button open": "Las pestañas nuevas y el botón Inicio abren",
@@ -2317,6 +2326,9 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Mientras escribes una dirección, tu buscador sugiere búsquedas (recibe lo que escribes; nunca en pestañas de incógnito)"
  },
  "zh": {
+  "Restarts AndroidCraft and loads changes from the scripts folder": "重启 AndroidCraft 并加载 scripts 文件夹中的更改",
+  "Copies the built-in files (ui.css, menu.html, tabs.html...) to the scripts folder, where you can change them": "将内置文件（ui.css、menu.html、tabs.html...）复制到 scripts 文件夹，您可以在那里修改它们",
+  "%1 of %2 filter lists updated - %3 rules.": "已更新 %2 个过滤列表中的 %1 个，共 %3 条规则。",
   "Settings": "设置",
   "Start page": "起始页",
   "New tabs and Home button open": "新标签页和主页按钮打开",

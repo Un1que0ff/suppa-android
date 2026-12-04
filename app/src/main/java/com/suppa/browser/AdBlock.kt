@@ -110,7 +110,7 @@ object AdBlock {
         U.bg {
             val n = download()
             build()
-            if (force) U.ui { Popup.message("Ad blocker", "$n of ${lists().size} filter lists updated - ${engine?.rules ?: 0} rules.") }
+            if (force) U.ui { Popup.message("Ad blocker", I18n.t("%1 of %2 filter lists updated - %3 rules.").replace("%1", "$n").replace("%2", "${lists().size}").replace("%3", "${engine?.rules ?: 0}")) }
         }
     }
 
