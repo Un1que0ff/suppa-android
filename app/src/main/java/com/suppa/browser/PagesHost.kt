@@ -76,6 +76,7 @@ object PagesHost {
             host == "suppa.settings" && cmd == "action" -> U.later(10) { Commands.run(v.optString("name")) }
             host == "suppa.settings" && cmd == "pw" -> Passwords.onPage(view, v)
             host == "suppa.settings" && cmd == "af" -> Autofill.onPage(view, v)
+            host == "suppa.settings" && cmd == "sync" -> Sync.onPage(view, v)
             host == "suppa.history" && cmd == "list" -> reply(History.listJson(v.optString("q"), v.optInt("offset"), 200))
             host == "suppa.history" && cmd == "delete" -> {
                 History.delete(v.optJSONArray("items"))

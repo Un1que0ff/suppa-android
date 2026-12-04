@@ -605,6 +605,8 @@ class MainActivity : Activity() {
         Tabs.activeView()?.onResume()
         // Waze installed or removed meanwhile: its item in the text menu follows.
         U.bg { WazeActivity.sync(applicationContext) }
+        // What BrowserCraft wrote to the shared passwords file meanwhile.
+        Sync.onResume()
     }
 
     /** Update / restore: AndroidCraft starts again with the same tabs. */

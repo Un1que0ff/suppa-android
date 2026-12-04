@@ -525,6 +525,29 @@
       </div>
       <div id="pw-list"></div>
     </section>
+    <section data-only-android>
+      <h2>Sync with BrowserCraft</h2>
+      <div class="row">
+        <div class="label">Sync passwords, addresses and cards<small>Through Dropbox or Google Drive: AndroidCraft and BrowserCraft on your PC share one encrypted file, suppa-vault.json. Use the same passphrase everywhere. Without it the file is unreadable, also for Dropbox and Google</small></div>
+        <label class="sw"><input type="checkbox" id="sync-on"><span></span></label>
+      </div>
+      <div id="sync-box" style="display:none">
+        <div class="row">
+          <div class="label">File<small id="sync-file"></small></div>
+          <button class="reset" id="sync-pick">Choose file...</button>
+          <button class="reset" id="sync-create">New file...</button>
+        </div>
+        <div class="row">
+          <div class="label">Passphrase<small>At least 8 characters. Use the same one as in BrowserCraft. AndroidCraft cannot recover it.</small></div>
+          <input type="text" id="sync-pass" placeholder="New passphrase" spellcheck="false" autocomplete="off" style="width:200px;-webkit-text-security:disc">
+          <button class="reset" id="sync-pass-btn">Save</button>
+        </div>
+        <div class="row">
+          <div class="label">Status<small id="sync-status"></small></div>
+          <button class="reset primary" id="sync-now">Sync now</button>
+        </div>
+      </div>
+    </section>
     <section>
       <h2>Move passwords</h2>
       <div class="row">
@@ -1291,6 +1314,22 @@ function renderAf() {
     }
   }
 }
+// ---- Sync with BrowserCraft (Dropbox / Google Drive) ----
+const syncReq = (op, value) => post({ cmd: 'sync', op, value });
+function renderSync(y) {
+  $('sync-on').checked = !!y.on;
+  $('sync-box').style.display = y.on ? '' : 'none';
+  $('sync-file').textContent = y.has_file ? y.file : 'In Dropbox: Apps -> BrowserCraft -> suppa-vault.json. In Google Drive: the folder chosen in BrowserCraft';
+  $('sync-pass').placeholder = y.has_pass ? 'Passphrase is set - type to change' : 'New passphrase';
+  const ago = y.ago == null ? '' : y.ago < 60 ? ' (just now)' : ' (' + Math.round(y.ago / 60) + ' min ago)';
+  $('sync-status').textContent = y.running ? 'Syncing...' : (y.status ? y.status + ago : 'Not synced yet');
+  $('sync-status').style.color = y.ok === false && y.status ? '#e5534b' : '';
+}
+$('sync-on').addEventListener('change', () => syncReq('on', $('sync-on').checked));
+$('sync-pick').onclick = () => syncReq('pick');
+$('sync-create').onclick = () => syncReq('create');
+$('sync-now').onclick = () => syncReq('now');
+$('sync-pass-btn').onclick = () => { const v = $('sync-pass').value; $('sync-pass').value = ''; syncReq('pass', v); };
 document.querySelectorAll('[data-af-add]').forEach((b) => b.addEventListener('click', () => { afEdit = { kind: b.dataset.afAdd, id: '', data: null }; renderAf(); }));
 $('af-on').addEventListener('change', () => set('autofill', $('af-on').checked));
 $('af-save').addEventListener('change', () => set('autofill_save', $('af-save').checked));
@@ -1308,6 +1347,7 @@ window.chrome.webview.addEventListener('message', (e) => {
   else if (m.type === 'pw_toast') toast(m.text);
   else if (m.type === 'af_list') { AF = m; renderAf(); }
   else if (m.type === 'af_item') { afEdit = { kind: m.kind, id: m.id, data: m.data }; renderAf(); }
+  else if (m.type === 'sync_state') renderSync(m);
 });
 
 for (const k of ['adblock', 'cookies', 'passwords', 'autofill', 'restore', 'saved_bar', 'auto_update']) {
@@ -1327,8 +1367,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pwShown = {}; renderPw(); if (afEdit && afEdit.kind === 'card') { afEdit = null; renderAf(); } return; }
   post({ cmd: 'get' });
   if (page === 'p-passwords') pwRequest('list');
+  syncReq('state');
 });
 post({ cmd: 'get' });
+syncReq('state');
 </script>
 </body>
 </html>

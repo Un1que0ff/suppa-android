@@ -87,6 +87,27 @@ object Passwords {
         val arr = JSONArray()
         items().forEach { arr.put(U.obj("realm" to it.realm, "url" to it.url, "user" to it.user, "enc" to it.enc, "t" to it.t)) }
         U.writeAtomic(file(), arr.toString())
+        Sync.changed()
+    }
+
+    // ---- sync with BrowserCraft (Sync.kt) ---------------------------------------------------
+
+    /** (site, user name, password) of every saved password that can be read. */
+    fun forSync(): List<Triple<String, String, String>> =
+        items().mapNotNull { e -> decrypt(e.enc)?.let { Triple(e.realm, e.user, it) } }
+
+    /** The synced list replaces the saved one (a password unchanged keeps its entry). */
+    fun replaceFromSync(logins: List<Triple<String, String, String>>) {
+        val old = items().associateBy { it.realm + "\u0001" + it.user }
+        val next = logins.map { (realm, user, pass) ->
+            val e = old[realm + "\u0001" + user]
+            if (e != null && decrypt(e.enc) == pass) e
+            else Entry(realm, e?.url ?: realm, user, encrypt(pass), System.currentTimeMillis())
+        }
+        list.clear()
+        list.addAll(next)
+        save()
+        PagesHost.broadcast()
     }
 
     fun forOrigin(origin: String): JSONArray {

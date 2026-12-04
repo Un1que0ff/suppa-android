@@ -1,0 +1,396 @@
+package com.suppa.browser
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import android.webkit.WebView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.SecureRandom
+import java.util.concurrent.CountDownLatch
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Passwords, addresses, cards and PayPal accounts shared with BrowserCraft on the PC
+ * through Dropbox (sync.rs). BrowserCraft keeps one file, Dropbox/Apps/BrowserCraft/
+ * suppa-vault.json; on the phone it is opened through the Dropbox app (the system file
+ * picker), and AndroidCraft reads and writes that same file: encrypted with your
+ * passphrase (PBKDF2-SHA256, 310 000 rounds -> AES-256-GCM), so Dropbox and anyone
+ * without the passphrase see only random bytes.
+ *
+ * Every entry has "id", "t" (changed, ms) and "del" (deleted). Changes are merged per
+ * entry: the newer one wins, deletions are passed on. What changed on the phone since
+ * the last sync is found by comparing with the copy kept from then (sync-vault.json).
+ */
+object Sync {
+    private const val ROUNDS = 310_000
+    private val KINDS = listOf("logins", "addresses", "cards", "paypal")
+    private val FIELDS = mapOf(
+        "logins" to listOf("origin", "user", "password"),
+        "addresses" to listOf("label", "name", "company", "street1", "street2", "city", "region", "zip", "country", "phone", "email"),
+        "cards" to listOf("label", "name", "number", "exp"),
+        "paypal" to listOf("email", "name"),
+    )
+
+    private fun confFile() = File(U.dataDir(), "sync.json")
+    private fun baseFile() = File(U.dataDir(), "sync-vault.json")
+
+    private var conf: JSONObject? = null
+    private fun conf(): JSONObject = conf ?: (try { JSONObject(U.readText(confFile()) ?: "{}") } catch (_: Exception) { JSONObject() }).also { conf = it }
+    private fun saveConf() = U.writeAtomic(confFile(), conf().toString())
+
+    fun enabled() = conf().optBoolean("on")
+    private fun uri(): Uri? = conf().optString("uri").takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
+    private fun passphrase(): String? = conf().optString("pass").takeIf { it.isNotEmpty() }?.let { Passwords.decrypt(it) }?.takeIf { it.isNotEmpty() }
+
+    // ---- state shown in Settings -------------------------------------------------------------
+
+    @Volatile private var running = false
+    private var status = ""
+    private var ok = true
+    private var last = 0L
+    /** Changes AndroidCraft itself is putting in (from the file): not a reason to sync again. */
+    private var applying = false
+    private var keyCache: Pair<ByteArray, ByteArray>? = null
+
+    private fun fileName(): String {
+        val u = uri() ?: return ""
+        return try {
+            U.ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        } catch (_: Exception) { null } ?: (u.lastPathSegment ?: "").substringAfterLast('/')
+    }
+
+    private fun stateJson(): String = U.obj(
+        "type" to "sync_state", "on" to enabled(), "file" to fileName(), "has_file" to (uri() != null),
+        "has_pass" to (passphrase() != null), "status" to status, "ok" to ok, "running" to running,
+        "ago" to (if (last == 0L) null else (System.currentTimeMillis() - last) / 1000),
+    ).toString()
+
+    private fun broadcast() {
+        val s = stateJson()
+        for (t in Tabs.tabs) {
+            val v = t.view ?: continue
+            if (t.url.contains("suppa.settings")) Bridge.send(v, s)
+        }
+    }
+
+    // ---- Settings -> Passwords -> Sync with BrowserCraft ---------------------------------------
+
+    fun onPage(view: WebView, v: JSONObject) {
+        when (v.optString("op")) {
+            "state" -> Bridge.send(view, stateJson())
+            "on" -> {
+                conf().put("on", v.optBoolean("value"))
+                saveConf()
+                broadcast()
+                if (enabled()) syncNow()
+            }
+            "pick" -> MainActivity.act.openDocument(arrayOf("*/*")) { u -> if (u != null) useFile(u) }
+            "create" -> MainActivity.act.createDocument("suppa-vault.json", "application/json") { u -> if (u != null) useFile(u) }
+            "pass" -> {
+                val p = v.optString("value")
+                if (p.length < 8) {
+                    Bridge.send(view, U.obj("type" to "pw_toast", "text" to I18n.t("Use at least 8 characters for the passphrase")).toString())
+                    return
+                }
+                conf().put("pass", Passwords.encrypt(p))
+                saveConf()
+                keyCache = null
+                broadcast()
+                syncNow()
+            }
+            "now" -> syncNow()
+        }
+    }
+
+    private fun useFile(u: Uri) {
+        try {
+            U.ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: Exception) { U.log("sync: no lasting access to the file ($e)") }
+        conf().put("uri", u.toString())
+        saveConf()
+        broadcast()
+        syncNow()
+    }
+
+    // ---- when to sync ----------------------------------------------------------------------------
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val soon = Runnable { syncNow() }
+
+    /** A password, address or card changed here: sync 3 s after the last change. */
+    fun changed() {
+        if (applying || !enabled()) return
+        handler.removeCallbacks(soon)
+        handler.postDelayed(soon, 3000)
+    }
+
+    /** AndroidCraft came to the front: what the PC wrote meanwhile (at most once a minute). */
+    fun onResume() {
+        if (enabled() && System.currentTimeMillis() - last > 60_000) syncNow()
+    }
+
+    fun syncNow() {
+        if (!enabled() || running) return
+        val u = uri() ?: return finish(false, I18n.t("Choose the file to sync with"))
+        val pass = passphrase() ?: return finish(false, I18n.t("Choose a passphrase to start syncing"))
+        running = true
+        broadcast()
+        U.bg {
+            val r = try { run(u, pass) } catch (e: Exception) { Result.failure(e) }
+            U.ui { r.fold({ finish(true, it) }, { finish(false, it.message ?: it.toString()) }) }
+        }
+    }
+
+    private fun finish(good: Boolean, msg: String) {
+        if (!good) U.log("sync: $msg")
+        running = false
+        ok = good
+        status = msg
+        last = System.currentTimeMillis()
+        broadcast()
+    }
+
+    // ---- crypto (the same as BrowserCraft's) -------------------------------------------------
+
+    private fun derive(pass: String, salt: ByteArray): ByteArray {
+        keyCache?.let { (s, k) -> if (s.contentEquals(salt)) return k }
+        // PBKDF2-HMAC-SHA256, one 32-byte block.
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(pass.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        var u = mac.doFinal(salt + byteArrayOf(0, 0, 0, 1))
+        val out = u.copyOf()
+        for (i in 1 until ROUNDS) {
+            u = mac.doFinal(u)
+            for (j in out.indices) out[j] = (out[j].toInt() xor u[j].toInt()).toByte()
+        }
+        keyCache = salt to out
+        return out
+    }
+
+    private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
+    private fun unb64(s: String): ByteArray = try { Base64.decode(s, Base64.DEFAULT) } catch (_: Exception) { ByteArray(0) }
+
+    private fun encrypt(pass: String, salt: ByteArray, plain: ByteArray): String {
+        val nonce = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(derive(pass, salt), "AES"), GCMParameterSpec(128, nonce))
+        val data = c.doFinal(plain) // ciphertext + tag, as BrowserCraft writes it
+        return U.obj(
+            "suppa" to "vault", "v" to 1, "kdf" to "pbkdf2-sha256", "rounds" to ROUNDS,
+            "salt" to b64(salt), "nonce" to b64(nonce), "data" to b64(data),
+        ).toString()
+    }
+
+    private fun decrypt(pass: String, text: String): Pair<ByteArray, JSONObject> {
+        val damaged = I18n.t("The sync file is damaged")
+        val v = try { JSONObject(text) } catch (_: Exception) { throw Exception(damaged) }
+        val salt = unb64(v.optString("salt"))
+        val nonce = unb64(v.optString("nonce"))
+        val data = unb64(v.optString("data"))
+        if (data.size < 16 || salt.isEmpty() || nonce.size != 12) throw Exception(damaged)
+        val plain = try {
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.DECRYPT_MODE, SecretKeySpec(derive(pass, salt), "AES"), GCMParameterSpec(128, nonce))
+            c.doFinal(data)
+        } catch (_: Exception) {
+            throw Exception(I18n.t("Wrong passphrase: the sync file was made with another one"))
+        }
+        return salt to (try { JSONObject(String(plain, Charsets.UTF_8)) } catch (_: Exception) { throw Exception(damaged) })
+    }
+
+    // ---- the vault: lists of entries, as in the file ------------------------------------------
+
+    private fun items(v: JSONObject, kind: String): List<JSONObject> =
+        v.optJSONArray(kind)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("id").isNotEmpty() } } ?: emptyList()
+
+    private fun vault(lists: Map<String, List<JSONObject>>) = JSONObject().apply { for (k in KINDS) put(k, JSONArray(lists[k] ?: emptyList<JSONObject>())) }
+
+    private fun del(o: JSONObject) = o.optBoolean("del")
+    private fun t(o: JSONObject) = o.optLong("t")
+    private fun same(a: JSONObject, b: JSONObject, kind: String) = FIELDS.getValue(kind).all { a.optString(it) == b.optString(it) }
+
+    /** What AndroidCraft has now, as vault entries (ids, times and deletions from the last sync's copy). */
+    private fun snapshot(base: JSONObject?): JSONObject {
+        val now = System.currentTimeMillis()
+        val out = mutableMapOf<String, List<JSONObject>>()
+        for (kind in KINDS) {
+            val old = base?.let { items(it, kind) }?.associateBy { it.optString("id") } ?: emptyMap()
+            val list = mutableListOf<JSONObject>()
+            val seen = HashSet<String>()
+            for (cur in local(kind)) {
+                val id = cur.optString("id")
+                if (!seen.add(id)) continue
+                val prev = old[id]
+                // Unknown fields (e.g. BrowserCraft's "generated") are kept.
+                val o = if (prev != null && !del(prev)) JSONObject(prev.toString()) else JSONObject().put("id", id)
+                for (f in FIELDS.getValue(kind)) o.put(f, cur.optString(f))
+                when {
+                    prev != null && !del(prev) && same(prev, o, kind) -> {}
+                    // First sync: what is in the file wins over what the phone had.
+                    base == null -> { o.put("t", 1L); o.put("del", false) }
+                    else -> { o.put("t", now); o.put("del", false) }
+                }
+                list.add(o)
+            }
+            // Gone since the last sync: deleted here, passed on.
+            for ((id, prev) in old) {
+                if (id in seen) continue
+                list.add(
+                    if (del(prev)) prev
+                    else if (kind == "logins") JSONObject(prev.toString()).put("del", true).put("password", "").put("t", now)
+                    else JSONObject().put("id", id).put("del", true).put("t", now),
+                )
+            }
+            out[kind] = list
+        }
+        return vault(out)
+    }
+
+    /** Newer entry wins, per id (BrowserCraft's merge). */
+    private fun merge(local: JSONObject, remote: JSONObject): JSONObject {
+        val out = mutableMapOf<String, List<JSONObject>>()
+        for (kind in KINDS) {
+            val list = items(local, kind).toMutableList()
+            for (r in items(remote, kind)) {
+                val i = list.indexOfFirst { it.optString("id") == r.optString("id") }
+                if (i < 0) list.add(r) else if (t(r) > t(list[i])) list[i] = r
+            }
+            out[kind] = list
+        }
+        return vault(out)
+    }
+
+    private fun stamp(v: JSONObject, kind: String) = items(v, kind).map { "${it.optString("id")}|${t(it)}|${del(it)}" }.sorted()
+
+    // ---- AndroidCraft's own lists <-> vault entries ---------------------------------------------
+
+    private fun local(kind: String): List<JSONObject> = when (kind) {
+        "logins" -> Passwords.forSync().map { (origin, user, pass) ->
+            U.obj("id" to "$origin\u0001$user", "origin" to origin, "user" to user, "password" to pass)
+        }
+        "addresses" -> Autofill.forSync("address").map { a ->
+            U.obj(
+                "id" to a.optString("id"), "label" to a.optString("label"),
+                "name" to listOf(a.optString("given"), a.optString("family")).filter { it.isNotBlank() }.joinToString(" ").trim(),
+                "company" to a.optString("org"), "street1" to a.optString("line1"), "street2" to a.optString("line2"),
+                "city" to a.optString("city"), "region" to a.optString("state"), "zip" to a.optString("zip"),
+                "country" to a.optString("country"), "phone" to a.optString("tel"), "email" to a.optString("email"),
+            )
+        }
+        "cards" -> Autofill.forSync("card").map { c ->
+            val m = c.optString("month")
+            U.obj(
+                "id" to c.optString("id"), "label" to c.optString("nick"), "name" to c.optString("name"),
+                "number" to Autofill.digits(c.optString("number")),
+                "exp" to if (m.isNotEmpty()) m.padStart(2, '0') + "/" + c.optString("year").takeLast(2) else "",
+            )
+        }
+        else -> Autofill.forSync("paypal").map { p ->
+            U.obj("id" to p.optString("id"), "email" to p.optString("email"), "name" to p.optString("nick"))
+        }
+    }
+
+    /** Puts the merged entries into AndroidCraft's own lists (only the kinds that changed). */
+    private fun apply(merged: JSONObject, before: JSONObject) {
+        applying = true
+        try {
+            for (kind in KINDS) {
+                val live = items(merged, kind).filter { !del(it) }
+                val was = items(before, kind).filter { !del(it) }
+                val changed = live.size != was.size || live.any { m ->
+                    val w = was.firstOrNull { it.optString("id") == m.optString("id") }
+                    w == null || !same(w, m, kind)
+                }
+                if (!changed) continue
+                when (kind) {
+                    "logins" -> Passwords.replaceFromSync(live.map { Triple(it.optString("origin"), it.optString("user"), it.optString("password")) })
+                    "addresses" -> Autofill.replaceFromSync("address", live.map { a ->
+                        val name = a.optString("name").trim()
+                        val sp = name.lastIndexOf(' ')
+                        U.obj(
+                            "id" to a.optString("id"), "label" to a.optString("label"),
+                            "given" to (if (sp < 0) name else name.substring(0, sp).trim()), "family" to (if (sp < 0) "" else name.substring(sp + 1)),
+                            "org" to a.optString("company"), "line1" to a.optString("street1"), "line2" to a.optString("street2"),
+                            "city" to a.optString("city"), "state" to a.optString("region"), "zip" to a.optString("zip"),
+                            "country" to a.optString("country"), "tel" to a.optString("phone"), "email" to a.optString("email"),
+                        )
+                    })
+                    "cards" -> Autofill.replaceFromSync("card", live.map { c ->
+                        val exp = c.optString("exp").split('/', '-').map { it.trim() }
+                        val m = exp.getOrNull(0).orEmpty()
+                        val y = exp.getOrNull(1).orEmpty().let { if (it.length == 2) "20$it" else it }
+                        U.obj(
+                            "id" to c.optString("id"), "nick" to c.optString("label"), "name" to c.optString("name"),
+                            "number" to c.optString("number"), "month" to m, "year" to y,
+                        )
+                    })
+                    "paypal" -> Autofill.replaceFromSync("paypal", live.map { p ->
+                        U.obj("id" to p.optString("id"), "email" to p.optString("email"), "nick" to p.optString("name"))
+                    })
+                }
+            }
+        } finally {
+            applying = false
+        }
+    }
+
+    /** Runs [f] on the UI thread (where the lists live) and waits for it. */
+    private fun <R> onUi(f: () -> R): R {
+        if (Looper.myLooper() == Looper.getMainLooper()) return f()
+        var r: Result<R>? = null
+        val done = CountDownLatch(1)
+        handler.post { r = runCatching(f); done.countDown() }
+        done.await()
+        return r!!.getOrThrow()
+    }
+
+    private fun readBase(): JSONObject? {
+        val enc = try { JSONObject(U.readText(baseFile()) ?: return null).optString("enc") } catch (_: Exception) { return null }
+        return Passwords.decrypt(enc)?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+    }
+
+    private fun run(u: Uri, pass: String): Result<String> {
+        val cr = U.ctx.contentResolver
+        // 1. What BrowserCraft (and other phones) wrote.
+        val text = try {
+            cr.openInputStream(u)?.use { it.readBytes() }?.toString(Charsets.UTF_8)
+        } catch (e: Exception) {
+            return Result.failure(Exception(I18n.t("Could not open the sync file - is the Dropbox or Google Drive app installed and signed in?") + " ($e)"))
+        }
+        val (salt, remote) = if (text.isNullOrBlank()) ByteArray(16).also { SecureRandom().nextBytes(it) } to null else decrypt(pass, text)
+        // 2. Merge with what the phone has (on the UI thread, where the lists live).
+        val base = readBase()
+        val merged = onUi {
+            val mine = snapshot(base)
+            val m = if (remote != null) merge(mine, remote) else mine
+            apply(m, mine)
+            m
+        }
+        U.writeAtomic(baseFile(), U.obj("v" to 1, "enc" to Passwords.encrypt(merged.toString())).toString())
+        // 3. Write the result back, if it differs from the file.
+        if (remote == null || KINDS.any { stamp(merged, it) != stamp(remote, it) }) {
+            val out = encrypt(pass, salt, merged.toString().toByteArray(Charsets.UTF_8)).toByteArray(Charsets.UTF_8)
+            try {
+                val os = try { cr.openOutputStream(u, "wt") } catch (_: Exception) { cr.openOutputStream(u, "w") }
+                (os ?: throw Exception("no stream")).use { it.write(out) }
+            } catch (e: Exception) {
+                return Result.failure(Exception(I18n.t("Could not write the sync file") + " ($e)"))
+            }
+        }
+        val count = { k: String -> items(merged, k).count { !del(it) } }
+        return Result.success(
+            I18n.t("Synced: %1 passwords, %2 addresses, %3 cards, %4 PayPal")
+                .replace("%1", "${count("logins")}").replace("%2", "${count("addresses")}")
+                .replace("%3", "${count("cards")}").replace("%4", "${count("paypal")}"),
+        )
+    }
+}

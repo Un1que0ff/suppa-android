@@ -38,6 +38,31 @@ object Autofill {
 
     private fun save() {
         U.writeAtomic(file(), U.obj("v" to 1, "enc" to Passwords.encrypt(all().toString())).toString())
+        Sync.changed()
+    }
+
+    // ---- sync with BrowserCraft (Sync.kt) ---------------------------------------------------
+
+    /** Copies of the saved entries of [kind] (each has an id). */
+    fun forSync(kind: String): List<JSONObject> = items(kind).map { o ->
+        JSONObject(o.toString()).also { if (it.optString("id").isEmpty()) { val id = UUID.randomUUID().toString(); o.put("id", id); it.put("id", id) } }
+    }
+
+    /** The synced entries replace the saved ones of [kind] (fields AndroidCraft keeps itself stay). */
+    fun replaceFromSync(kind: String, entries: List<JSONObject>) {
+        val old = items(kind).associateBy { it.optString("id") }
+        val a = JSONArray()
+        for (e in entries) {
+            val o = old[e.optString("id")]?.let { JSONObject(it.toString()) } ?: JSONObject()
+            for (k in e.keys()) {
+                val v = e.optString(k)
+                if (v.isEmpty()) o.remove(k) else o.put(k, v)
+            }
+            a.put(o)
+        }
+        all().put(kind, a)
+        save()
+        PagesHost.broadcast()
     }
 
     private fun list(kind: String): JSONArray = all().optJSONArray(kind) ?: JSONArray().also { all().put(kind, it) }
@@ -217,5 +242,6 @@ object Autofill {
     fun deleteAll() {
         data = JSONObject().apply { for (k in KINDS) put(k, JSONArray()) }
         file().delete()
+        Sync.changed()
     }
 }
