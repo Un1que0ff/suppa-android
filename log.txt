@@ -1,0 +1,8 @@
+--------- beginning of main
+12-04 05:36:13.434  3431  3431 I AndroidCraft: bar: hide (swipe fy=-700.0 scrolled=491)
+12-04 05:36:13.440  3431  3431 I AndroidCraft: bar: can't hide (setting=true full=false typing=false kb=false find=false tabs=false popup=false hole=0.0/0.0)
+12-04 05:36:14.954  3431  3431 I AndroidCraft: bar: hide (swipe fy=-700.0 scrolled=399)
+12-04 05:36:16.473  3431  3431 I AndroidCraft: bar: hide (swipe fy=-700.0 scrolled=525)
+12-04 05:36:16.473  3431  3431 I AndroidCraft: bar: can't hide (setting=true full=false typing=false kb=false find=false tabs=false popup=false hole=0.0/0.0)
+12-04 05:36:17.886  3431  3431 I AndroidCraft: bar: hide (swipe fy=-700.0 scrolled=308)
+12-04 05:36:28.006  3431  3431 I AndroidCraft: bar: show (swipe down fy=500.0 scrolled=-374 top=false)
