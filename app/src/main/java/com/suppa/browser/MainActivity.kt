@@ -223,7 +223,7 @@ class MainActivity : Activity() {
 
     /** Hiding turned on or off in Settings: the page's layout changes once. */
     fun barSettingChanged() {
-        barAnim?.cancel()
+        barAnim?.cancel(); barGen++
         barF = 0f
         barTarget = 0f
         barHidden = false
@@ -250,9 +250,15 @@ class MainActivity : Activity() {
         } else if (pages.clipBounds != null) pages.clipBounds = null
     }
 
-    /** Scrolls the page by as much as it was slid, so the text stays where it is on screen. */
-    private fun keepText(before: Float) {
-        val d = Math.round(pages.translationY - before)
+    /** Which animation is running (a cancelled one's late frames are dropped). */
+    private var barGen = 0
+
+    /** How far the page is slid down when the bar is [f] hidden. */
+    private fun slideFor(f: Float): Int = Math.round(stage.paddingTop + holeTop * (1f - f) - pages.top)
+
+    /** Scrolls the page by as much as it is slid, so the text stays where it is on screen. */
+    private fun keepText(from: Int, to: Int) {
+        val d = to - from
         if (d == 0) return
         val v = Tabs.activeView() ?: return
         Gestures.selfScroll = true
@@ -271,13 +277,18 @@ class MainActivity : Activity() {
         barAnim = android.animation.ValueAnimator.ofFloat(barF, to).apply {
             duration = (Math.abs(barF - to) * 200).toLong().coerceAtLeast(60)
             interpolator = android.view.animation.DecelerateInterpolator(1.5f)
+            val gen = ++barGen
+            var keptF = barF
             addUpdateListener {
-                val before = pages.translationY
-                barF = it.animatedValue as Float
-                applyBar()
+                val f = it.animatedValue as Float
+                if (!keep) { barF = f; applyBar(); return@addUpdateListener }
                 // Moved by a swipe: the page scrolls by as much as it slides, so only the bar
                 // moves and the text stays still (no jump). Not at the top or for a new page.
-                if (keep) keepText(before)
+                // A scroll shows on screen one frame after it is asked for, so the page slides
+                // one frame later: both land on the same frame (else the text shakes).
+                keepText(slideFor(keptF), slideFor(f))
+                keptF = f
+                pages.postOnAnimation { if (gen == barGen) { barF = f; applyBar() } }
             }
             start()
         }
@@ -324,7 +335,7 @@ class MainActivity : Activity() {
         if (!animate) U.log("bar: show (at once, from ${Throwable().stackTrace.getOrNull(1)})")
         if (animate) animateBar(0f, force, keep)
         else {
-            barAnim?.cancel()
+            barAnim?.cancel(); barGen++
             barF = 0f
             barTarget = 0f
             barHidden = false
