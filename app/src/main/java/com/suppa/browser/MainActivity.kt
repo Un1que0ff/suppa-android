@@ -30,6 +30,9 @@ import android.widget.FrameLayout
 class MainActivity : Activity() {
     companion object {
         lateinit var act: MainActivity
+
+        /** AndroidCraft's window exists (its tabs can be used). */
+        fun isRunning() = ::act.isInitialized && !act.isDestroyed
     }
 
     lateinit var root: FrameLayout
@@ -457,6 +460,11 @@ class MainActivity : Activity() {
 
     private fun handleIntent(i: Intent?): Boolean {
         i ?: return false
+        // A website's notification was tapped: its tab.
+        if (i.hasExtra(Notify.EXTRA_TAB)) {
+            if (Tabs.tabs.isEmpty()) Tabs.restore(activateSaved = false)
+            return Notify.opened(i)
+        }
         val text = { s: String? -> s?.trim()?.takeIf { it.isNotEmpty() }?.let { t -> Regex("https?://\\S+").find(t)?.value ?: U.normalizeInput(t, Prefs.searchBase()) } }
         var url: String? = when (i.action) {
             Intent.ACTION_VIEW -> i.dataString?.trim()
@@ -594,14 +602,31 @@ class MainActivity : Activity() {
         Tabs.activeView()?.onPause()
     }
 
+    private var timersPaused = false
+    private var stopped = false
+
+    /** A new page while pages are paused and on screen again: they run (nothing else would resume them). */
+    fun timersFor(v: WebView) {
+        if (timersPaused && !stopped) { v.resumeTimers(); timersPaused = false }
+    }
+
     override fun onStop() {
         super.onStop()
+        stopped = true
+        // In the background, pages stop running (no battery used), unless a tab plays sound,
+        // is kept awake, may show notifications, or a video plays in its small window.
+        if (!isInPictureInPictureMode && Tabs.tabs.none { it.playing || it.keepAwake || (it.view != null && Notify.allowed(it)) }) {
+            // (One call pauses every page; any loaded tab can make it.)
+            (Tabs.activeView() ?: Tabs.tabs.firstNotNullOfOrNull { it.view })?.let { it.pauseTimers(); timersPaused = true }
+        }
         // The launcher icon takes the accent colour (only while AndroidCraft is not on screen).
         if (!restarting) Icons.apply()
     }
 
     override fun onResume() {
         super.onResume()
+        stopped = false
+        if (timersPaused) { (Tabs.activeView() ?: Tabs.tabs.firstNotNullOfOrNull { it.view })?.resumeTimers(); timersPaused = false }
         Tabs.activeView()?.onResume()
         // Waze installed or removed meanwhile: its item in the text menu follows.
         U.bg { WazeActivity.sync(applicationContext) }

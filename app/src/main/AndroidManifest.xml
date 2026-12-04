@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Showing / copying saved passwords asks for the fingerprint, face or screen lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Update now: installs the new AndroidCraft APK from GitHub. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- ≡ -> Add to home screen -->
@@ -92,6 +93,21 @@
             android:name=".PhoneActivity"
             android:exported="false"
             android:label="@string/call_or_text"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Translate" in the menu of text selected in pages here -->
+        <activity
+            android:name=".TranslateActivity"
+            android:exported="false"
+            android:label="@string/translate"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay">

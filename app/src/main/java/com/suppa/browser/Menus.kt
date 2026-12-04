@@ -67,6 +67,7 @@ object Menus {
             ).glyph("page"),
             Item(10, "Find in page").glyph("search").enabled(v != null),
             Item(35, "Reader mode").glyph("reader").checked(t?.reader == true).enabled(web),
+            Item(66, "Translate page").glyph("translate").enabled(web),
             Item(12, "Desktop site").glyph("desktop").checked(t?.desktop == true),
             Item(13, "Full screen").glyph("fullscreen"),
             Item.sep(),
@@ -153,6 +154,7 @@ object Menus {
                 33 -> Commands.run("print")
                 34 -> Commands.run("devtools")
                 35 -> Commands.run("reader")
+                66 -> Commands.run("translate_page")
                 36 -> U.later(30) { Commands.run("site_info") }
                 37 -> Commands.run("copy_link")
                 38 -> U.later(30) { Commands.run("add_home") }

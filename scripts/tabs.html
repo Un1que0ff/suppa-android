@@ -32,6 +32,27 @@
     position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 12px;
     background: var(--panel); box-shadow: inset 0 -1px var(--border);
   }
+  #top { flex-wrap: wrap; }
+  #sbar { display: none; flex: 1 0 100%; gap: 8px; align-items: center; }
+  body.searching #sbar { display: flex; }
+  #q {
+    flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; font: 400 11pt system-ui, sans-serif; color: var(--fg);
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-btn); outline: none; user-select: text; -webkit-user-select: text;
+  }
+  #q:focus { border-color: var(--accent); }
+  body.searching #grid { padding-bottom: 6px; }
+  #found { display: none; padding: 0 12px 90px; }
+  body.searching #found { display: block; }
+  #found h3 { margin: 14px 4px 6px; font-size: 9pt; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  #found .row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-btn); min-height: 48px;
+    background: var(--btn); border: 1px solid var(--border); margin-bottom: 6px;
+  }
+  #found .row img, #found .row .ph { width: 18px; height: 18px; flex: 0 0 18px; border-radius: 4px; }
+  #found .row .ph { background: var(--border); }
+  #found .row .tx { min-width: 0; flex: 1 1 auto; }
+  #found .row .a, #found .row .b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #found .row .b { font-weight: 400; font-size: 9pt; color: var(--muted); }
   #seg { flex: 1 1 auto; display: flex; justify-content: center; gap: 4px; }
   #seg button { border-color: transparent; background: transparent; color: var(--muted); padding: 0 14px; }
   #seg button.on { background: var(--accent); color: var(--on-accent); }
@@ -95,9 +116,12 @@
       <button id="m-normal" class="on"><span class="count" id="c-normal">0</span> Tabs</button>
       <button id="m-inc" class="inc"><span class="count" id="c-inc">0</span> Incognito</button>
     </div>
+    <button id="find" title="Search tabs and history"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button>
     <button id="more" title="Menu"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg></button>
+    <div id="sbar"><input id="q" type="text" placeholder="Search open tabs, closed tabs and history" autocomplete="off" enterkeyhint="search"><button id="q-x" title="Close search"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
   </div>
   <div id="grid"></div>
+  <div id="found"></div>
   <div id="empty"><div id="empty-t">No tabs</div><button id="empty-new">New tab</button></div>
   <button id="fab" title="New tab"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
 <script>
@@ -221,13 +245,13 @@ function render() {
   for (const [gid, h] of chipById) if (!groups.has(gid)) { chipById.delete(gid); h.remove(); }
   list.forEach((t, k) => {
     const g = t.g && groups.get(t.g);
-    if (g && (k === 0 || list[k - 1].g !== t.g)) seq.push(groupHead(g, list.filter((x) => x.g === t.g).length));
+    if (g && !Q && (k === 0 || list[k - 1].g !== t.g)) seq.push(groupHead(g, list.filter((x) => x.g === t.g).length));
     let el = tileById.get(t.id);
     if (!el) { el = makeTile(); tileById.set(t.id, el); }
     el._t = t;
     el._i = t.index;
     el.className = 'tile' + (t.index === S.active ? ' active' : '') + (t.inc ? ' inc' : '') + (t.s ? ' ' + t.s : '') + (g ? ' grouped' : '');
-    el.style.display = g && g.collapsed ? 'none' : '';
+    el.style.display = Q ? (hit(t) ? '' : 'none') : g && g.collapsed ? 'none' : '';
     if (g) { el.style.setProperty('--g', g.color); } else el.style.removeProperty('--g');
     el.querySelector('.t').textContent = t.t;
     setIcon(el, t);
@@ -237,11 +261,72 @@ function render() {
   const grid = $('grid');
   seq.forEach((el, k) => { if (grid.children[k] !== el) grid.insertBefore(el, grid.children[k] || null); });
   while (grid.children.length > seq.length) grid.lastChild.remove();
-  $('empty').style.display = list.length ? 'none' : 'block';
+  $('empty').style.display = list.length || Q ? 'none' : 'block';
   $('empty-t').textContent = S.inc ? 'No incognito tabs. Nothing you do in them is saved.' : 'No tabs';
   $('empty-new').textContent = S.inc ? 'New incognito tab' : 'New tab';
   if (pendingRename && chipById.has(pendingRename)) { const id = pendingRename; pendingRename = 0; startRename(id); }
 }
+// ---------- search: open tabs (here), closed tabs and history (AndroidCraft) ----------
+let Q = '';
+let found = { q: '', closed: [], hist: [] };
+let findTimer = 0;
+function hit(t) {
+  const q = Q.toLowerCase();
+  return (t.t || '').toLowerCase().includes(q) || (t.u || '').toLowerCase().includes(q);
+}
+function row(icon, a, b, onclick) {
+  const r = document.createElement('div');
+  r.className = 'row';
+  if (icon) {
+    const img = document.createElement('img');
+    img.src = icon;
+    img.onerror = () => img.replaceWith(Object.assign(document.createElement('span'), { className: 'ph' }));
+    r.appendChild(img);
+  } else r.appendChild(Object.assign(document.createElement('span'), { className: 'ph' }));
+  const tx = document.createElement('div');
+  tx.className = 'tx';
+  tx.appendChild(Object.assign(document.createElement('div'), { className: 'a', textContent: a }));
+  tx.appendChild(Object.assign(document.createElement('div'), { className: 'b', textContent: b }));
+  r.appendChild(tx);
+  r.onclick = onclick;
+  return r;
+}
+function renderFound() {
+  const box = $('found');
+  box.textContent = '';
+  if (!Q) return;
+  const head = (t) => box.appendChild(Object.assign(document.createElement('h3'), { textContent: t }));
+  const open = S.tabs.filter((t) => t.inc === S.inc && hit(t)).length;
+  const ok = found.q === Q;
+  if (ok && found.closed.length) {
+    head('Recently closed');
+    for (const c of found.closed) box.appendChild(row('', c.t, c.u, () => post({ cmd: 'reopen', n: c.n })));
+  }
+  if (ok && found.hist.length) {
+    head('History');
+    for (const h of found.hist) box.appendChild(row(h.icon, h.title || h.url, h.url, () => post({ cmd: 'open_url', url: h.url, inc: S.inc })));
+  }
+  if (ok && !open && !found.closed.length && !found.hist.length)
+    box.appendChild(Object.assign(document.createElement('div'), { id: 'none', textContent: 'Nothing found', style: 'text-align:center;color:var(--muted);padding:40px 0;font-weight:400' }));
+}
+function setQuery(q) {
+  Q = q.trim();
+  render();
+  renderFound();
+  clearTimeout(findTimer);
+  if (Q) findTimer = setTimeout(() => post({ cmd: 'search', q: Q, inc: S.inc }), 150);
+}
+function openSearch() {
+  document.body.classList.add('searching');
+  $('q').focus();
+}
+function closeSearch() {
+  document.body.classList.remove('searching');
+  $('q').value = '';
+  $('q').blur();
+  setQuery('');
+}
+
 function scrollToActive() {
   const el = [...tileById.values()].find((e) => e._i === S.active);
   if (el) el.scrollIntoView({ block: 'center' });
@@ -404,6 +489,10 @@ $('m-normal').onclick = () => post({ cmd: 'mode', inc: false });
 $('m-inc').onclick = () => post({ cmd: 'mode', inc: true });
 $('fab').onclick = () => post({ cmd: 'new', inc: S.inc });
 $('empty-new').onclick = () => post({ cmd: 'new', inc: S.inc });
+$('find').onclick = () => (document.body.classList.contains('searching') ? closeSearch() : openSearch());
+$('q-x').onclick = closeSearch;
+$('q').addEventListener('input', () => setQuery($('q').value));
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSearch(); else if (e.key === 'Enter') $('q').blur(); });
 $('more').onclick = () => { const r = $('more').getBoundingClientRect(); post({ cmd: 'more', x: r.right, y: r.bottom + 4 }); };
 document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 window.addEventListener('resize', render);
@@ -411,9 +500,15 @@ window.addEventListener('resize', render);
 window.chrome.webview.addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'theme') theme(m);
-  else if (m.type === 'tabs') { const first = !S.tabs.length; S = m; render(); if (first) scrollToActive(); }
+  else if (m.type === 'tabs') {
+    const first = !S.tabs.length, modeChanged = S.inc !== m.inc;
+    S = m; render(); if (first) scrollToActive();
+    if (Q) { renderFound(); if (modeChanged) setQuery(Q); }
+  }
   else if (m.type === 'shown') { render(); scrollToActive(); }
   else if (m.type === 'group_rename') startRename(m.id);
+  else if (m.type === 'found') { if (m.q === Q) { found = m; renderFound(); } }
+  else if (m.type === 'search_reset') closeSearch();
 });
 post({ cmd: 'ready' });
 </script>

@@ -7,6 +7,9 @@
   "zh": "中文"
  },
  "ru": {
+  "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Ответы о камере, микрофоне, местоположении и уведомлениях, которые помнит AndroidCraft. × = спросить снова",
+  "AndroidCraft remembers your answer for this site.": "AndroidCraft запомнит ваш ответ для этого сайта.",
+  "Website notifications": "Уведомления сайтов",
   "User name: {}": "Имя пользователя: {}",
   "Can't open {}": "Не удаётся открыть {}",
   "Delete data of {}?": "Удалить данные {}?",
@@ -620,7 +623,6 @@
   "Tracking parts of addresses (utm_..., fbclid...) are removed before a page opens or a link is shared": "Части адресов для слежки (utm_..., fbclid...) удаляются до открытия страницы или отправки ссылки",
   "Sites allowed to open pop-ups": "Сайты, которым разрешены всплывающие окна",
   "Other sites can only open a new tab when you tap something": "Остальные сайты могут открыть новую вкладку только после вашего нажатия",
-  "Camera, microphone and location answers AndroidCraft remembers. × = ask again": "Ответы о камере, микрофоне и местоположении, которые помнит AndroidCraft. × = спросить снова",
   "On the home page, in search, in subscriptions and in the menu. Applies to newly opened pages": "На главной, в поиске, в подписках и в меню. Действует для новых страниц",
   "In the web player (open.spotify.com): ad requests are blocked, an ad that still plays is muted and skipped, ad banners and \"Upgrade\" boxes are hidden. Against Spotify's terms of use; the app is not affected": "В веб-плеере (open.spotify.com): запросы рекламы блокируются, реклама, которая всё же играет, заглушается и пропускается, баннеры и блоки «Upgrade» скрываются. Нарушает условия Spotify; приложение не затрагивается",
   "More lists block more, but use a little more memory and can break a site now and then (≡ -> Ad blocker turns the blocker off for one site). Lists are downloaded from their makers and updated every 4 days": "Больше списков — больше блокировки, но чуть больше памяти, и иногда сайт может сломаться (≡ -> Блокировщик рекламы отключает его для одного сайта). Списки загружаются у авторов и обновляются каждые 4 дня",
@@ -805,6 +807,9 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Пока вы вводите адрес, поисковик предлагает запросы (он получает то, что вы вводите; никогда во вкладках инкогнито)"
  },
  "de": {
+  "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Antworten zu Kamera, Mikrofon, Standort und Benachrichtigungen, die AndroidCraft sich merkt. × = erneut fragen",
+  "AndroidCraft remembers your answer for this site.": "AndroidCraft merkt sich deine Antwort für diese Website.",
+  "Website notifications": "Benachrichtigungen von Websites",
   "User name: {}": "Benutzername: {}",
   "Can't open {}": "{} lässt sich nicht öffnen",
   "Delete data of {}?": "Daten von {} löschen?",
@@ -1418,7 +1423,6 @@
   "Tracking parts of addresses (utm_..., fbclid...) are removed before a page opens or a link is shared": "Tracking-Teile von Adressen (utm_..., fbclid...) werden entfernt, bevor eine Seite geöffnet oder ein Link geteilt wird",
   "Sites allowed to open pop-ups": "Seiten, die Pop-ups öffnen dürfen",
   "Other sites can only open a new tab when you tap something": "Andere Seiten können einen neuen Tab nur öffnen, wenn Sie etwas antippen",
-  "Camera, microphone and location answers AndroidCraft remembers. × = ask again": "Antworten zu Kamera, Mikrofon und Standort, die AndroidCraft sich merkt. × = erneut fragen",
   "On the home page, in search, in subscriptions and in the menu. Applies to newly opened pages": "Auf der Startseite, in der Suche, in Abos und im Menü. Gilt für neu geöffnete Seiten",
   "In the web player (open.spotify.com): ad requests are blocked, an ad that still plays is muted and skipped, ad banners and \"Upgrade\" boxes are hidden. Against Spotify's terms of use; the app is not affected": "Im Webplayer (open.spotify.com): Werbeanfragen werden blockiert, eine Werbung, die doch läuft, wird stummgeschaltet und übersprungen, Werbebanner und „Upgrade“-Kästen werden ausgeblendet. Verstößt gegen Spotifys Nutzungsbedingungen; die App ist nicht betroffen",
   "More lists block more, but use a little more memory and can break a site now and then (≡ -> Ad blocker turns the blocker off for one site). Lists are downloaded from their makers and updated every 4 days": "Mehr Listen blockieren mehr, brauchen aber etwas mehr Speicher und können ab und zu eine Seite stören (≡ -> Werbeblocker schaltet ihn für eine Seite aus). Die Listen kommen von ihren Machern und werden alle 4 Tage aktualisiert",
@@ -1603,6 +1607,9 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Während Sie eine Adresse eingeben, schlägt Ihre Suchmaschine Suchen vor (sie erhält, was Sie eingeben; nie in Inkognito-Tabs)"
  },
  "es": {
+  "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Respuestas sobre cámara, micrófono, ubicación y notificaciones que AndroidCraft recuerda. × = volver a preguntar",
+  "AndroidCraft remembers your answer for this site.": "AndroidCraft recuerda tu respuesta para este sitio.",
+  "Website notifications": "Notificaciones de sitios web",
   "User name: {}": "Nombre de usuario: {}",
   "Can't open {}": "No se puede abrir {}",
   "Delete data of {}?": "¿Eliminar los datos de {}?",
@@ -2216,7 +2223,6 @@
   "Tracking parts of addresses (utm_..., fbclid...) are removed before a page opens or a link is shared": "Las partes de rastreo de las direcciones (utm_..., fbclid...) se quitan antes de abrir una página o compartir un enlace",
   "Sites allowed to open pop-ups": "Sitios con permiso para abrir ventanas emergentes",
   "Other sites can only open a new tab when you tap something": "Los demás sitios solo pueden abrir una pestaña nueva cuando tocas algo",
-  "Camera, microphone and location answers AndroidCraft remembers. × = ask again": "Respuestas sobre cámara, micrófono y ubicación que AndroidCraft recuerda. × = volver a preguntar",
   "On the home page, in search, in subscriptions and in the menu. Applies to newly opened pages": "En la página de inicio, en la búsqueda, en las suscripciones y en el menú. Se aplica a las páginas nuevas",
   "In the web player (open.spotify.com): ad requests are blocked, an ad that still plays is muted and skipped, ad banners and \"Upgrade\" boxes are hidden. Against Spotify's terms of use; the app is not affected": "En el reproductor web (open.spotify.com): se bloquean las solicitudes de anuncios, un anuncio que aún suene se silencia y se salta, y se ocultan los banners y recuadros «Upgrade». Va contra las condiciones de Spotify; la app no se ve afectada",
   "More lists block more, but use a little more memory and can break a site now and then (≡ -> Ad blocker turns the blocker off for one site). Lists are downloaded from their makers and updated every 4 days": "Más listas bloquean más, pero usan algo más de memoria y a veces pueden romper un sitio (≡ -> Bloqueador de anuncios lo desactiva para un sitio). Las listas se descargan de sus autores y se actualizan cada 4 días",
@@ -2401,6 +2407,9 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Mientras escribes una dirección, tu buscador sugiere búsquedas (recibe lo que escribes; nunca en pestañas de incógnito)"
  },
  "zh": {
+  "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "AndroidCraft 记住的摄像头、麦克风、位置和通知的回答。× = 重新询问",
+  "AndroidCraft remembers your answer for this site.": "AndroidCraft 会记住你对此网站的回答。",
+  "Website notifications": "网站通知",
   "User name: {}": "用户名：{}",
   "Can't open {}": "无法打开 {}",
   "Delete data of {}?": "删除 {} 的数据？",
@@ -3014,7 +3023,6 @@
   "Tracking parts of addresses (utm_..., fbclid...) are removed before a page opens or a link is shared": "在打开页面或分享链接前，移除地址中的跟踪部分（utm_...、fbclid...）",
   "Sites allowed to open pop-ups": "允许打开弹出窗口的网站",
   "Other sites can only open a new tab when you tap something": "其他网站只有在您点按某处时才能打开新标签页",
-  "Camera, microphone and location answers AndroidCraft remembers. × = ask again": "AndroidCraft 记住的摄像头、麦克风和位置的回答。× = 重新询问",
   "On the home page, in search, in subscriptions and in the menu. Applies to newly opened pages": "在首页、搜索、订阅和菜单中。对新打开的页面生效",
   "In the web player (open.spotify.com): ad requests are blocked, an ad that still plays is muted and skipped, ad banners and \"Upgrade\" boxes are hidden. Against Spotify's terms of use; the app is not affected": "在网页播放器（open.spotify.com）中：屏蔽广告请求，仍在播放的广告会被静音并跳过，隐藏广告横幅和“Upgrade”框。违反 Spotify 使用条款；不影响应用",
   "More lists block more, but use a little more memory and can break a site now and then (≡ -> Ad blocker turns the blocker off for one site). Lists are downloaded from their makers and updated every 4 days": "列表越多屏蔽越多，但会多占一点内存，偶尔可能导致网站出错（≡ -> 广告拦截器可对单个网站关闭）。列表从其作者处下载，每 4 天更新一次",

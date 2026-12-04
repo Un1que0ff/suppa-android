@@ -10,12 +10,123 @@
 //   -> {t:'af_submit', kind, data}       a form with an address or card was sent (offer to save)
 //   <- {t:'blob', url, token, name}      -> {t:'blob_data', token, data, name}  download of a blob: link
 //   -> {t:'own_touch'}                   this touch is the page's own (no pull to reload)
+//   -> {t:'media', playing}              sound starts / stops (pages keep running in the background while it plays)
+//   -> {t:'notif_q'} / {t:'notif_ask'}   <- {t:'notif_perm', p}  site notifications: the answer for this site / ask
+//   -> {t:'notif_show', id, title, body, tag, icon}  <- {t:'notif_click', id}   -> {t:'notif_close', id, tag}
 // Edit, then press Update in the browser.
 (function () {
   if (window.__suppaPage || !window.suppaPage || /^suppa\./.test(location.hostname)) return;
   window.__suppaPage = true;
   var host = window.suppaPage;
   var send = function (m) { try { host.postMessage(JSON.stringify(m)); } catch (e) {} };
+
+  // ---- sound: AndroidCraft pauses pages in the background, unless one is playing ----
+  (function () {
+    var last = false;
+    var report = function () {
+      var playing = false;
+      var all = document.querySelectorAll('video, audio');
+      for (var i = 0; i < all.length; i++) {
+        var m = all[i];
+        if (!m.paused && !m.ended && !m.muted && m.volume > 0) { playing = true; break; }
+      }
+      if (playing !== last) { last = playing; send({ t: 'media', playing: playing }); }
+    };
+    ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied'].forEach(function (e) {
+      document.addEventListener(e, function () { setTimeout(report, 0); }, true);
+    });
+  })();
+
+  // ---- site notifications: window.Notification (Android's WebView has none) ----
+  // They become Android notifications; AndroidCraft asks once per site (main page only).
+  if (window === window.top && !window.Notification && /^https?:$/.test(location.protocol)) (function () {
+    var perm = 'default', waiting = [], nid = 0, live = {};
+    var fire = function (n, type) {
+      var e = new Event(type);
+      try { if (typeof n['on' + type] === 'function') n['on' + type].call(n, e); } catch (x) { setTimeout(function () { throw x; }); }
+      n.dispatchEvent(e);
+    };
+    var abs = function (u) { try { return u ? new URL(u, location.href).href : ''; } catch (e) { return ''; } };
+    class Notification extends EventTarget {
+      constructor(title, options) {
+        super();
+        if (arguments.length < 1) throw new TypeError("Failed to construct 'Notification': 1 argument required, but only 0 present.");
+        var o = options || {};
+        this.title = String(title);
+        this.body = o.body ? String(o.body) : '';
+        this.tag = o.tag ? String(o.tag) : '';
+        this.icon = abs(o.icon);
+        this.badge = abs(o.badge);
+        this.image = abs(o.image);
+        this.lang = o.lang || '';
+        this.dir = o.dir || 'auto';
+        this.data = o.data === undefined ? null : o.data;
+        this.silent = !!o.silent;
+        this.renotify = !!o.renotify;
+        this.requireInteraction = !!o.requireInteraction;
+        this.timestamp = o.timestamp || Date.now();
+        this.actions = [];
+        this.onclick = this.onshow = this.onclose = this.onerror = null;
+        var me = this, id = ++nid;
+        this._id = id;
+        setTimeout(function () {
+          if (perm !== 'granted') { fire(me, 'error'); return; }
+          for (var k in live) if (me.tag && live[k].tag === me.tag) { delete live[k]; }
+          live[id] = me;
+          send({ t: 'notif_show', id: id, title: me.title, body: me.body, tag: me.tag, icon: me.icon, silent: me.silent, renotify: me.renotify });
+          fire(me, 'show');
+        }, 0);
+      }
+      close() {
+        if (!live[this._id]) return;
+        delete live[this._id];
+        send({ t: 'notif_close', id: this._id, tag: this.tag });
+        fire(this, 'close');
+      }
+      static get permission() { return perm; }
+      static get maxActions() { return 0; }
+      static requestPermission(cb) {
+        return new Promise(function (resolve) {
+          var done = function (p) { if (typeof cb === 'function') { try { cb(p); } catch (e) {} } resolve(p); };
+          if (perm !== 'default') return done(perm);
+          waiting.push(done);
+          if (waiting.length === 1) send({ t: 'notif_ask' });
+        });
+      }
+    }
+    Object.defineProperty(window, 'Notification', { value: Notification, writable: true, configurable: true });
+    // Notifications a service worker shows for its page (no push messages: only while the page is open).
+    if (window.ServiceWorkerRegistration) {
+      ServiceWorkerRegistration.prototype.showNotification = function (title, options) {
+        if (perm !== 'granted') return Promise.reject(new TypeError('No notification permission has been granted for this origin.'));
+        new Notification(title, options);
+        return Promise.resolve();
+      };
+      ServiceWorkerRegistration.prototype.getNotifications = function () { return Promise.resolve([]); };
+    }
+    if (navigator.permissions && navigator.permissions.query) {
+      var query = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = function (d) {
+        if (d && (d.name === 'notifications' || d.name === 'push')) {
+          return Promise.resolve(Object.assign(new EventTarget(), { name: d.name, state: perm === 'default' ? 'prompt' : perm, onchange: null }));
+        }
+        return query(d);
+      };
+    }
+    host.addEventListener('message', function (e) {
+      var m;
+      try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.t === 'notif_perm') {
+        perm = m.p === 'granted' || m.p === 'denied' ? m.p : 'default';
+        var w = waiting; waiting = [];
+        w.forEach(function (f) { f(perm); });
+      } else if (m.t === 'notif_click') {
+        var n = live[m.id];
+        if (n) { delete live[m.id]; fire(n, 'click'); }
+      }
+    });
+    send({ t: 'notif_q' });
+  })();
 
   function addStyle(css) {
     var s = document.createElement('style');

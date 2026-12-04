@@ -72,7 +72,14 @@ object Perms {
             null -> {}
         }
         Popup.dialog(
-            "${U.siteOf(origin)} wants to use your ${names.joinToString(" and ")}",
+            I18n.f(
+                when {
+                    "camera" in names && "microphone" in names -> "{} wants to use your camera and microphone."
+                    "camera" in names -> "{} wants to use your camera."
+                    else -> "{} wants to use your microphone."
+                },
+                U.siteOf(origin),
+            ),
             "AndroidCraft remembers your answer for this site.",
             listOf("Allow", "Block", "Only this time"), center = true,
         ) { i ->
@@ -97,7 +104,7 @@ object Perms {
             null -> {}
         }
         Popup.dialog(
-            "${U.siteOf(origin)} wants to know your location",
+            I18n.f("{} wants to know your location.", U.siteOf(origin)),
             "AndroidCraft remembers your answer for this site.",
             listOf("Allow", "Block", "Only this time"), center = true,
         ) { i ->

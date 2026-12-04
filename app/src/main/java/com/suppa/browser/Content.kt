@@ -120,6 +120,12 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
             val originStr = origin.toString().trimEnd('/')
             val host = origin.host ?: ""
             when (m.optString("t")) {
+                // Translate page (translate.js, main frame only): its texts go to Google.
+                "translate" -> if (isMain) Translate.onMessage(view, m)
+                // Sound starts / stops (in the page or one of its frames).
+                "media" -> tab.playing = m.optBoolean("playing")
+                // Site notifications (page.js's window.Notification, main frame only).
+                "notif_q", "notif_ask", "notif_show", "notif_close" -> if (isMain) Notify.onMessage(tab, m, originStr, reply)
                 "hello" -> {
                     val pageHost = U.hostOf(tab.url)
                     if (Prefs.adblock && !Prefs.isAllowed(pageHost) && host.isNotEmpty()) {

@@ -20,7 +20,8 @@ import org.json.JSONObject
 object Switcher {
     lateinit var view: WebView
     private var ready = false
-    private var shown = false
+    var shown = false
+        private set
     private var loadedScale = 0f
     /** Which tabs are shown: normal or incognito. */
     private var incognito = false
@@ -75,6 +76,9 @@ object Switcher {
         if (!shown) return
         shown = false
         view.visibility = View.GONE
+        MainActivity.act.hideKeyboard()
+        // The next time: all the tabs again, no search.
+        Bridge.send(view, "{\"type\":\"search_reset\"}")
         Tabs.activeView()?.requestFocus()
     }
 
@@ -112,6 +116,33 @@ object Switcher {
                 "count" to Tabs.tabs.count { !it.incognito }, "count_inc" to Tabs.tabs.count { it.incognito },
             ).toString(),
         )
+    }
+
+    /** Tab search: the closed tabs and the history that match [q] (the open tabs are found by tabs.html). */
+    private fun search(q: String, inc: Boolean) {
+        if (q.isBlank()) return
+        val low = q.lowercase()
+        val closed = JSONArray()
+        Tabs.closedMatching(inc).forEach { (n, title, url) ->
+            if (closed.length() < 10 && (title.lowercase().contains(low) || url.lowercase().contains(low)))
+                closed.put(U.obj("n" to n, "t" to title, "u" to url))
+        }
+        val send = { hist: JSONArray -> Bridge.send(view, U.obj("type" to "found", "q" to q, "closed" to closed, "hist" to hist).toString()) }
+        // Incognito keeps no history.
+        if (inc) return send(JSONArray())
+        U.bg {
+            val hist = try {
+                val seen = HashSet<String>()
+                val all = JSONObject(History.listJson(q, 0, 60)).optJSONArray("items") ?: JSONArray()
+                val out = JSONArray()
+                for (i in 0 until all.length()) {
+                    val o = all.optJSONObject(i) ?: continue
+                    if (out.length() < 25 && seen.add(o.optString("url"))) out.put(o)
+                }
+                out
+            } catch (e: Exception) { JSONArray() }
+            U.ui { if (shown) send(hist) }
+        }
     }
 
     /** A new group asks for its name (inline, in the tab grid). */
@@ -155,6 +186,18 @@ object Switcher {
             "group" -> startRename(Tabs.groupWith(n("from"), n("target")))
             "more" -> Menus.switcherMenu(px(v.optDouble("x")), px(v.optDouble("y")), incognito)
             "done" -> if (Tabs.activeTab() != null) close()
+            "search" -> search(v.optString("q"), v.optBoolean("inc"))
+            "reopen" -> {
+                Tabs.reopenClosedAt(n("n"))
+                close()
+            }
+            "open_url" -> {
+                val url = v.optString("url")
+                if (url.startsWith("http")) {
+                    if (v.optBoolean("inc")) Tabs.newIncognito(url) else Tabs.newTab(url, true, false, Tabs.tabs.size)
+                    close()
+                }
+            }
         }
     }
 }

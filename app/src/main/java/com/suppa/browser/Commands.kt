@@ -70,6 +70,7 @@ object Commands {
             }
             "desktop" -> if (t != null) Tabs.setDesktop(t, !t.desktop)
             "reader" -> Reader.toggle(t)
+            "translate_page" -> Translate.page(t)
             "add_home" -> PageTools.addToHome(t)
             "save_page" -> PageTools.savePage(t)
             "open_in_app" -> PageTools.openInApp(t)

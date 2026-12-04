@@ -2,4 +2,5 @@
 <resources>
     <string name="call_or_text">Anrufen oder schreiben</string>
     <string name="search_in_app">In AndroidCraft suchen</string>
+    <string name="translate">Übersetzen</string>
 </resources>

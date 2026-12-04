@@ -2,4 +2,5 @@
 <resources>
     <string name="call_or_text">拨打或发短信</string>
     <string name="search_in_app">在 AndroidCraft 中搜索</string>
+    <string name="translate">翻译</string>
 </resources>

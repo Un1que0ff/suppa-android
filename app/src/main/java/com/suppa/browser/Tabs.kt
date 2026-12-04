@@ -48,6 +48,8 @@ class Tab(val id: Int, var url: String, val incognito: Boolean) {
     var openerId = 0
     /** Its back/forward pages from last time (saved WebView state), until its page loads again. */
     var history: ByteArray? = null
+    /** Plays sound now (page.js): pages keep running while AndroidCraft is in the background. */
+    var playing = false
     var lastActive = System.currentTimeMillis()
     var desktop = false
     var thumb: ByteArray? = null
@@ -117,6 +119,9 @@ object Tabs {
         if (old != null && old !== tabs[i]) {
             captureThumb(old)
             old.view?.let { it.onPause(); container.removeView(it) }
+            // Its time in the background starts now (not when it was opened: a tab read for
+            // an hour must not be unloaded a minute after you leave it).
+            old.lastActive = System.currentTimeMillis()
         }
         active = i
         val t = tabs[i]
@@ -201,6 +206,11 @@ object Tabs {
 
     /** The closed tabs, newest first (≡ -> Recently closed). */
     fun closedList(): List<Pair<String, String>> = closed.reversed().map { it.title.ifEmpty { U.siteOf(it.url) } to it.url }
+
+    /** (n in [closedList], title, url) of the closed incognito or normal tabs, newest first. */
+    fun closedMatching(incognito: Boolean): List<Triple<Int, String, String>> =
+        closed.reversed().withIndex().filter { it.value.incognito == incognito }
+            .map { (n, c) -> Triple(n, c.title.ifEmpty { U.siteOf(c.url) }, c.url) }
 
     /** Opens the [n]th of [closedList] again. */
     fun reopenClosedAt(n: Int) {
@@ -370,7 +380,8 @@ object Tabs {
         val limit = Prefs.discardMinutes
         if (limit > 0) {
             val now = System.currentTimeMillis()
-            tabs.filter { it !== activeTab() && !it.keepAwake && it.view != null && now - it.lastActive > limit * 60_000L }.forEach { unload(it) }
+            // (Not a site that may show notifications: they come only while it is loaded.)
+            tabs.filter { it !== activeTab() && !it.keepAwake && it.view != null && now - it.lastActive > limit * 60_000L && !Notify.allowed(it) }.forEach { unload(it) }
         }
         U.later(60_000) { sleepTick() }
     }
@@ -420,6 +431,7 @@ object Tabs {
     fun createView(t: Tab): WebView {
         val act = MainActivity.act
         val v = PageView(act)
+        act.timersFor(v)
         if (t.incognito && !useIncognitoProfile(v)) U.log("incognito tab shares cookies (WebView without profiles)")
         t.view = v
         v.setBackgroundColor(android.graphics.Color.parseColor(Prefs.color("bg")))
