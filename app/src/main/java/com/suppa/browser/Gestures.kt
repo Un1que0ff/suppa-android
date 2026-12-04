@@ -56,6 +56,8 @@ object Gestures {
     /** Scrolling after you let go (a fling), one way so far. */
     private var flingSum = 0
     lateinit var indicator: PullIndicator
+    /** AndroidCraft itself scrolls the page (keeping the text still while the bar moves). */
+    @JvmStatic var selfScroll = false
 
     private fun slop() = ViewConfiguration.get(MainActivity.act).scaledTouchSlop
 
@@ -145,13 +147,13 @@ object Gestures {
             // The page scrolled down, it is at its end, or it can't scroll at all.
             if (scrollSum > 0 || (!v.canScrollVertically(1) && vetoAt < downAt) || (!canScroll && vetoAt < downAt)) { U.log("bar: hide (swipe fy=$fy scrolled=$scrollSum)"); act.hideBar() }
         } else {
-            if (scrollSum < 0 || (!v.canScrollVertically(-1) && vetoAt < downAt) || (!canScroll && vetoAt < downAt)) { U.log("bar: show (swipe down fy=$fy scrolled=$scrollSum top=${!v.canScrollVertically(-1)})"); act.showBar(true) }
+            if (scrollSum < 0 || (!v.canScrollVertically(-1) && vetoAt < downAt) || (!canScroll && vetoAt < downAt)) { U.log("bar: show (swipe down fy=$fy scrolled=$scrollSum top=${!v.canScrollVertically(-1)})"); act.showBar(true, keep = v.canScrollVertically(-1)) }
         }
     }
 
     /** The page scrolled: the bar waits while your finger is down; a fling far enough one way moves it. */
     fun onScroll(v: WebView, y: Int, dy: Int) {
-        if (Tabs.activeView() !== v || dy == 0) return
+        if (Tabs.activeView() !== v || dy == 0 || selfScroll) return
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
         if (y <= 0) { if (!act.barShown()) U.log("bar: show (top y=$y dy=$dy)"); act.showBar(true, force = true); return }

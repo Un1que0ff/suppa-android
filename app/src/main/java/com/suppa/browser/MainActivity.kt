@@ -250,7 +250,16 @@ class MainActivity : Activity() {
         } else if (pages.clipBounds != null) pages.clipBounds = null
     }
 
-    private fun animateBar(to: Float, force: Boolean = false) {
+    /** Scrolls the page by as much as it was slid, so the text stays where it is on screen. */
+    private fun keepText(before: Float) {
+        val d = Math.round(pages.translationY - before)
+        if (d == 0) return
+        val v = Tabs.activeView() ?: return
+        Gestures.selfScroll = true
+        try { v.scrollBy(0, d) } finally { Gestures.selfScroll = false }
+    }
+
+    private fun animateBar(to: Float, force: Boolean = false, keep: Boolean = false) {
         // Already on its way there: let it finish.
         if (barTarget == to && (barAnim?.isRunning == true || Math.abs(barF - to) < 0.001f)) return
         // Just moved the other way: it stays a moment (never back and forth).
@@ -262,7 +271,14 @@ class MainActivity : Activity() {
         barAnim = android.animation.ValueAnimator.ofFloat(barF, to).apply {
             duration = (Math.abs(barF - to) * 200).toLong().coerceAtLeast(60)
             interpolator = android.view.animation.DecelerateInterpolator(1.5f)
-            addUpdateListener { barF = it.animatedValue as Float; applyBar() }
+            addUpdateListener {
+                val before = pages.translationY
+                barF = it.animatedValue as Float
+                applyBar()
+                // Moved by a swipe: the page scrolls by as much as it slides, so only the bar
+                // moves and the text stays still (no jump). Not at the top or for a new page.
+                if (keep) keepText(before)
+            }
             start()
         }
     }
@@ -273,14 +289,14 @@ class MainActivity : Activity() {
             if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: can't hide (setting=${Prefs.hideBar} full=$fullscreen typing=$typing kb=$keyboardUp find=${Find.isOpen()} tabs=${Switcher.isOpen()} popup=${Popup.isOpen()} hole=$holeTop/$holeBottom)") }
             return
         }
-        animateBar(1f)
+        animateBar(1f, keep = true)
     }
 
     /** Swiped down, at the top, a new page, another tab...: the bar comes back. */
-    fun showBar(animate: Boolean, force: Boolean = false) {
+    fun showBar(animate: Boolean, force: Boolean = false, keep: Boolean = false) {
         if (barTarget == 0f && barF == 0f) return
         if (!animate) U.log("bar: show (at once, from ${Throwable().stackTrace.getOrNull(1)})")
-        if (animate) animateBar(0f, force)
+        if (animate) animateBar(0f, force, keep)
         else {
             barAnim?.cancel()
             barF = 0f
