@@ -1321,7 +1321,7 @@ function renderSync(y) {
   $('sync-box').style.display = y.on ? '' : 'none';
   $('sync-file').textContent = y.has_file ? y.file : 'In Dropbox: Apps -> BrowserCraft -> suppa-vault.json. In Google Drive: the folder chosen in BrowserCraft';
   $('sync-pass').placeholder = y.has_pass ? 'Passphrase is set - type to change' : 'New passphrase';
-  const ago = y.ago == null ? '' : y.ago < 60 ? ' (just now)' : ' (' + Math.round(y.ago / 60) + ' min ago)';
+  const ago = y.ago == null ? '' : ' (' + y.ago + ')';
   $('sync-status').textContent = y.running ? 'Syncing...' : (y.status ? y.status + ago : 'Not synced yet');
   $('sync-status').style.color = y.ok === false && y.status ? '#e5534b' : '';
 }

@@ -87,23 +87,22 @@ object Passwords {
         val arr = JSONArray()
         items().forEach { arr.put(U.obj("realm" to it.realm, "url" to it.url, "user" to it.user, "enc" to it.enc, "t" to it.t)) }
         U.writeAtomic(file(), arr.toString())
+        version++
         Sync.changed()
     }
 
     // ---- sync with BrowserCraft (Sync.kt) ---------------------------------------------------
 
-    /** (site, user name, password) of every saved password that can be read. */
-    fun forSync(): List<Triple<String, String, String>> =
-        items().mapNotNull { e -> decrypt(e.enc)?.let { Triple(e.realm, e.user, it) } }
+    /** Goes up with every change (sync checks nothing changed while it worked). */
+    var version = 0
+        private set
 
-    /** The synced list replaces the saved one (a password unchanged keeps its entry). */
-    fun replaceFromSync(logins: List<Triple<String, String, String>>) {
-        val old = items().associateBy { it.realm + "\u0001" + it.user }
-        val next = logins.map { (realm, user, pass) ->
-            val e = old[realm + "\u0001" + user]
-            if (e != null && decrypt(e.enc) == pass) e
-            else Entry(realm, e?.url ?: realm, user, encrypt(pass), System.currentTimeMillis())
-        }
+    /** Copies of the saved entries, still locked (unlocked by Sync off the UI thread). */
+    fun rawForSync(): List<Entry> = items().map { Entry(it.realm, it.url, it.user, it.enc, it.t) }
+
+    /** The synced list (entries made by Sync) replaces the saved one. */
+    fun replaceFromSync(next: List<Entry>) {
+        items()
         list.clear()
         list.addAll(next)
         save()
@@ -136,8 +135,8 @@ object Passwords {
             val old = items().firstOrNull { it.realm == origin && it.user == user }
             if (old != null && decrypt(old.enc) == pass) return@ui
             val site = U.siteOf(origin)
-            val title = if (old != null) "Update the saved password for $site?" else "Save the password for $site?"
-            Popup.dialog(title, if (user.isNotEmpty()) "User name: $user" else "", listOf(if (old != null) "Update" else "Save", "Not now", "Never for this site"), center = true) { i ->
+            val title = if (old != null) I18n.f("Update the password for {}?", site) else I18n.f("Save the password for {}?", site)
+            Popup.dialog(title, if (user.isNotEmpty()) I18n.f("User name: {}", user) else "", listOf(if (old != null) "Update" else "Save", "Not now", "Never for this site"), center = true) { i ->
                 when (i) {
                     0 -> { put(origin, url, user, pass); save() }
                     2 -> { never.add(origin); U.writeAtomic(neverFile(), never.joinToString("\n")) }

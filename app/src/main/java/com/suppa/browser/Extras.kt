@@ -184,7 +184,7 @@ object PageTools {
                     perms.keys.forEach { Prefs.sitePerms.remove(it) }
                     Prefs.save()
                 }
-                6 -> Popup.confirm("Delete data of $site?", "You will be signed out of $site. Other sites keep their data.", "Delete") {
+                6 -> Popup.confirm(I18n.f("Delete data of {}?", site), I18n.f("You will be signed out of {}. Other sites keep their data.", site), "Delete") {
                     android.webkit.WebStorage.getInstance().deleteOrigin(origin)
                     clearCookies(t.url)
                     t.view?.reload()

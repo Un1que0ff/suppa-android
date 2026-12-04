@@ -65,11 +65,11 @@ object Updater {
                 Bar.postUpdate()
                 val notes = rel.optString("body").take(1200)
                 if (apk == null) {
-                    Popup.dialog("AndroidCraft $tag is available", notes, listOf("Open the download page", "Later")) { i ->
+                    Popup.dialog(I18n.f("AndroidCraft {} is available", tag), notes, listOf("Open the download page", "Later")) { i ->
                         if (i == 0) Tabs.newTab(PAGE)
                     }
                 } else {
-                    Popup.dialog("AndroidCraft $tag is available", notes, listOf("Update now", "Later")) { i ->
+                    Popup.dialog(I18n.f("AndroidCraft {} is available", tag), notes, listOf("Update now", "Later")) { i ->
                         if (i == 0) installPending()
                     }
                 }
@@ -202,8 +202,8 @@ object Updater {
         U.bg {
             val rel = get("$API/tags/v$version") ?: get("$API/tags/$version")
             U.ui {
-                if (rel == null) Popup.message("What's new in AndroidCraft $version", "The release notes could not be loaded.\n$PAGE")
-                else Popup.message("What's new in AndroidCraft $version", rel.optString("body").take(2000).ifEmpty { "No notes for this version." })
+                if (rel == null) Popup.message(I18n.f("What's new in AndroidCraft {}", version), "The release notes could not be loaded.\n$PAGE")
+                else Popup.message(I18n.f("What's new in AndroidCraft {}", version), rel.optString("body").take(2000).ifEmpty { "No notes for this version." })
             }
         }
     }

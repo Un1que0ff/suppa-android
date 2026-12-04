@@ -71,7 +71,9 @@ object Sync {
     private fun stateJson(): String = U.obj(
         "type" to "sync_state", "on" to enabled(), "file" to fileName(), "has_file" to (uri() != null),
         "has_pass" to (passphrase() != null), "status" to status, "ok" to ok, "running" to running,
-        "ago" to (if (last == 0L) null else (System.currentTimeMillis() - last) / 1000),
+        "ago" to (if (last == 0L) null else ((System.currentTimeMillis() - last) / 1000).let { sec ->
+            if (sec < 60) I18n.t("just now") else I18n.f("{} min ago", Math.round(sec / 60.0))
+        }),
     ).toString()
 
     private fun broadcast() {
@@ -219,14 +221,14 @@ object Sync {
     private fun same(a: JSONObject, b: JSONObject, kind: String) = FIELDS.getValue(kind).all { a.optString(it) == b.optString(it) }
 
     /** What AndroidCraft has now, as vault entries (ids, times and deletions from the last sync's copy). */
-    private fun snapshot(base: JSONObject?): JSONObject {
+    private fun snapshot(base: JSONObject?, locals: Map<String, List<JSONObject>>): JSONObject {
         val now = System.currentTimeMillis()
         val out = mutableMapOf<String, List<JSONObject>>()
         for (kind in KINDS) {
             val old = base?.let { items(it, kind) }?.associateBy { it.optString("id") } ?: emptyMap()
             val list = mutableListOf<JSONObject>()
             val seen = HashSet<String>()
-            for (cur in local(kind)) {
+            for (cur in locals[kind].orEmpty()) {
                 val id = cur.optString("id")
                 if (!seen.add(id)) continue
                 val prev = old[id]
@@ -273,11 +275,11 @@ object Sync {
 
     // ---- AndroidCraft's own lists <-> vault entries ---------------------------------------------
 
-    private fun local(kind: String): List<JSONObject> = when (kind) {
-        "logins" -> Passwords.forSync().map { (origin, user, pass) ->
+    private fun local(kind: String, logins: List<Triple<String, String, String>>, af: List<JSONObject>): List<JSONObject> = when (kind) {
+        "logins" -> logins.map { (origin, user, pass) ->
             U.obj("id" to "$origin\u0001$user", "origin" to origin, "user" to user, "password" to pass)
         }
-        "addresses" -> Autofill.forSync("address").map { a ->
+        "addresses" -> af.map { a ->
             U.obj(
                 "id" to a.optString("id"), "label" to a.optString("label"),
                 "name" to listOf(a.optString("given"), a.optString("family")).filter { it.isNotBlank() }.joinToString(" ").trim(),
@@ -286,7 +288,7 @@ object Sync {
                 "country" to a.optString("country"), "phone" to a.optString("tel"), "email" to a.optString("email"),
             )
         }
-        "cards" -> Autofill.forSync("card").map { c ->
+        "cards" -> af.map { c ->
             val m = c.optString("month")
             U.obj(
                 "id" to c.optString("id"), "label" to c.optString("nick"), "name" to c.optString("name"),
@@ -294,13 +296,13 @@ object Sync {
                 "exp" to if (m.isNotEmpty()) m.padStart(2, '0') + "/" + c.optString("year").takeLast(2) else "",
             )
         }
-        else -> Autofill.forSync("paypal").map { p ->
+        else -> af.map { p ->
             U.obj("id" to p.optString("id"), "email" to p.optString("email"), "name" to p.optString("nick"))
         }
     }
 
     /** Puts the merged entries into AndroidCraft's own lists (only the kinds that changed). */
-    private fun apply(merged: JSONObject, before: JSONObject) {
+    private fun apply(merged: JSONObject, before: JSONObject, logins: List<Passwords.Entry>?) {
         applying = true
         try {
             for (kind in KINDS) {
@@ -312,7 +314,7 @@ object Sync {
                 }
                 if (!changed) continue
                 when (kind) {
-                    "logins" -> Passwords.replaceFromSync(live.map { Triple(it.optString("origin"), it.optString("user"), it.optString("password")) })
+                    "logins" -> if (logins != null) Passwords.replaceFromSync(logins)
                     "addresses" -> Autofill.replaceFromSync("address", live.map { a ->
                         val name = a.optString("name").trim()
                         val sp = name.lastIndexOf(' ')
@@ -367,14 +369,39 @@ object Sync {
             return Result.failure(Exception(I18n.t("Could not open the sync file - is the Dropbox or Google Drive app installed and signed in?") + " ($e)"))
         }
         val (salt, remote) = if (text.isNullOrBlank()) ByteArray(16).also { SecureRandom().nextBytes(it) } to null else decrypt(pass, text)
-        // 2. Merge with what the phone has (on the UI thread, where the lists live).
+        // 2. Merge with what the phone has. The lists are copied on the UI thread (where
+        // they live); unlocking and locking the passwords happens here, off it (no lag).
         val base = readBase()
-        val merged = onUi {
-            val mine = snapshot(base)
+        var merged: JSONObject? = null
+        for (attempt in 1..3) {
+            val cap = onUi { Triple(Passwords.version, Autofill.version, Passwords.rawForSync() to Autofill.KINDS.associateWith { Autofill.forSync(it) }) }
+            val (raw, af) = cap.third
+            val plain = raw.mapNotNull { e -> Passwords.decrypt(e.enc)?.let { Triple(e.realm, e.user, it) } }
+            val locals = KINDS.associateWith { k ->
+                local(k, plain, af[mapOf("addresses" to "address", "cards" to "card", "paypal" to "paypal")[k]].orEmpty())
+            }
+            val mine = snapshot(base, locals)
             val m = if (remote != null) merge(mine, remote) else mine
-            apply(m, mine)
-            m
+            // The passwords to keep, locked again here: an unchanged one keeps its entry.
+            val loginsChanged = stamp(m, "logins") != stamp(mine, "logins")
+            val newLogins = if (!loginsChanged) null else {
+                val old = raw.associateBy { it.realm + "\u0001" + it.user }
+                val oldPlain = plain.associate { (r, u, p) -> (r + "\u0001" + u) to p }
+                items(m, "logins").filter { !del(it) }.map { o ->
+                    val key = o.optString("origin") + "\u0001" + o.optString("user")
+                    val e = old[key]
+                    if (e != null && oldPlain[key] == o.optString("password")) e
+                    else Passwords.Entry(o.optString("origin"), e?.url ?: o.optString("origin"), o.optString("user"), Passwords.encrypt(o.optString("password")), System.currentTimeMillis())
+                }
+            }
+            // Changed here meanwhile: start over with the new lists.
+            val done = onUi {
+                if (Passwords.version != cap.first || Autofill.version != cap.second) false
+                else { apply(m, mine, newLogins); true }
+            }
+            if (done) { merged = m; break }
         }
+        merged ?: return Result.failure(Exception(I18n.t("Could not sync: the lists kept changing - try again")))
         U.writeAtomic(baseFile(), U.obj("v" to 1, "enc" to Passwords.encrypt(merged.toString())).toString())
         // 3. Write the result back, if it differs from the file.
         if (remote == null || KINDS.any { stamp(merged, it) != stamp(remote, it) }) {

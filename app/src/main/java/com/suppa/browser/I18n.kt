@@ -30,6 +30,17 @@ object I18n {
     /** The language in use: Settings, or the phone's for "auto". */
     fun lang(): String = if (Prefs.language == "auto") phoneLang() else Prefs.language
 
+    /** [key] translated, then each "{}" filled with the next of [args] (site names, versions...). */
+    fun f(key: String, vararg args: Any?): String {
+        var out = t(key)
+        for (a in args) {
+            val i = out.indexOf("{}")
+            if (i < 0) break
+            out = out.substring(0, i) + a.toString() + out.substring(i + 2)
+        }
+        return out
+    }
+
     fun t(s: String): String {
         val l = lang()
         if (l == "en") return s

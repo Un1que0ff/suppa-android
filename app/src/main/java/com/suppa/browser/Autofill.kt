@@ -38,10 +38,15 @@ object Autofill {
 
     private fun save() {
         U.writeAtomic(file(), U.obj("v" to 1, "enc" to Passwords.encrypt(all().toString())).toString())
+        version++
         Sync.changed()
     }
 
     // ---- sync with BrowserCraft (Sync.kt) ---------------------------------------------------
+
+    /** Goes up with every change (sync checks nothing changed while it worked). */
+    var version = 0
+        private set
 
     /** Copies of the saved entries of [kind] (each has an id). */
     fun forSync(kind: String): List<JSONObject> = items(kind).map { o ->
@@ -242,6 +247,7 @@ object Autofill {
     fun deleteAll() {
         data = JSONObject().apply { for (k in KINDS) put(k, JSONArray()) }
         file().delete()
+        version++
         Sync.changed()
     }
 }

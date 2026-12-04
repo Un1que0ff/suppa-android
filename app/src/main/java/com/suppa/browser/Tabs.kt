@@ -965,7 +965,9 @@ object Tabs {
             savePending = true
             U.later(2000) {
                 savePending = false
-                saveSession()
+                // While you browse: only the list of tabs (quick). Their back pages and
+                // pictures are saved when you leave AndroidCraft.
+                saveSession(full = false)
             }
         }
     }
@@ -974,7 +976,9 @@ object Tabs {
 
     private fun sessionFile() = File(U.dataDir(), "session.txt")
 
-    fun saveSession() {
+    private val filesLock = Any()
+
+    fun saveSession(full: Boolean = true) {
         val normal = tabs.filter { !it.incognito }
         val act = activeTab()
         val activeIdx = if (act != null && !act.incognito) normal.indexOf(act) else 0
@@ -991,20 +995,28 @@ object Tabs {
             if (t.title.isNotEmpty()) sb.append("#tabtitle\t$i\t${t.title.replace('\t', ' ').replace('\n', ' ')}\n")
         }
         U.writeAtomic(sessionFile(), sb.toString())
-        // Each tab's earlier pages, so Back still goes back after a restart.
-        val hist = normal.map { historyOf(it) }
+        if (!full) return
+        // Each tab's earlier pages, so Back still goes back after a restart. Each file starts
+        // with the tab's address, so it is only given back to that same page.
+        val hist = normal.map { t -> historyOf(t)?.let { t.url to it } }
+        val thumbs = normal.map { it.thumb }
         val hdir = File(U.ctx.filesDir, "history")
-        U.bg {
-            hdir.mkdirs()
-            hdir.listFiles()?.forEach { it.delete() }
-            hist.forEachIndexed { i, h -> if (h != null && h.size < 2_000_000) File(hdir, "$i.bin").writeBytes(h) }
-        }
         // Thumbnails of the saved tabs, so the grid has pictures after a restart.
         val dir = File(U.ctx.cacheDir, "thumbs")
         U.bg {
-            dir.mkdirs()
-            dir.listFiles()?.forEach { it.delete() }
-            normal.forEachIndexed { i, t -> t.thumb?.let { File(dir, "$i.jpg").writeBytes(it) } }
+            synchronized(filesLock) {
+                hdir.mkdirs()
+                hdir.listFiles()?.forEach { it.delete() }
+                hist.forEachIndexed { i, h ->
+                    if (h != null && h.second.size < 2_000_000) {
+                        val url = h.first.toByteArray()
+                        File(hdir, "$i.bin").writeBytes(java.nio.ByteBuffer.allocate(4).putInt(url.size).array() + url + h.second)
+                    }
+                }
+                dir.mkdirs()
+                dir.listFiles()?.forEach { it.delete() }
+                thumbs.forEachIndexed { i, b -> b?.let { File(dir, "$i.jpg").writeBytes(it) } }
+            }
         }
     }
 
@@ -1020,7 +1032,14 @@ object Tabs {
         urls.forEachIndexed { i, u ->
             val t = Tab(nextId++, u, false)
             File(dir, "$i.jpg").takeIf { it.isFile }?.let { t.thumb = it.readBytes() }
-            File(U.ctx.filesDir, "history/$i.bin").takeIf { it.isFile }?.let { t.history = try { it.readBytes() } catch (_: Exception) { null } }
+            File(U.ctx.filesDir, "history/$i.bin").takeIf { it.isFile }?.let { f ->
+                t.history = try {
+                    val b = f.readBytes()
+                    val n = java.nio.ByteBuffer.wrap(b, 0, 4).int
+                    // Only this tab's own pages (the tabs may have moved since).
+                    if (n in 0..b.size - 4 && String(b, 4, n) == u) b.copyOfRange(4 + n, b.size) else null
+                } catch (_: Exception) { null }
+            }
             tabs.add(t)
         }
         for (line in lines.filter { it.startsWith("#") }) {

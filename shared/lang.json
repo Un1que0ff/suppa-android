@@ -7,6 +7,15 @@
   "zh": "中文"
  },
  "ru": {
+  "User name: {}": "Имя пользователя: {}",
+  "Can't open {}": "Не удаётся открыть {}",
+  "Delete data of {}?": "Удалить данные {}?",
+  "You will be signed out of {}. Other sites keep their data.": "Вы выйдете из аккаунта на {}. Данные других сайтов сохранятся.",
+  "AndroidCraft {} is available": "Доступна AndroidCraft {}",
+  "What's new in AndroidCraft {}": "Что нового в AndroidCraft {}",
+  "just now": "только что",
+  "{} min ago": "{} мин назад",
+  "Could not sync: the lists kept changing - try again": "Не удалось синхронизировать: списки менялись во время синхронизации — попробуйте ещё раз",
   "Sync with BrowserCraft": "Синхронизация с BrowserCraft",
   "Through Dropbox or Google Drive: AndroidCraft and BrowserCraft on your PC share one encrypted file, suppa-vault.json. Use the same passphrase everywhere. Without it the file is unreadable, also for Dropbox and Google": "Через Dropbox или Google Диск: AndroidCraft и BrowserCraft на вашем ПК используют один зашифрованный файл, suppa-vault.json. Используйте везде одну и ту же парольную фразу. Без неё файл не прочитать, даже Dropbox и Google",
   "File": "Файл",
@@ -796,6 +805,15 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Пока вы вводите адрес, поисковик предлагает запросы (он получает то, что вы вводите; никогда во вкладках инкогнито)"
  },
  "de": {
+  "User name: {}": "Benutzername: {}",
+  "Can't open {}": "{} lässt sich nicht öffnen",
+  "Delete data of {}?": "Daten von {} löschen?",
+  "You will be signed out of {}. Other sites keep their data.": "Du wirst bei {} abgemeldet. Andere Websites behalten ihre Daten.",
+  "AndroidCraft {} is available": "AndroidCraft {} ist verfügbar",
+  "What's new in AndroidCraft {}": "Neu in AndroidCraft {}",
+  "just now": "gerade eben",
+  "{} min ago": "vor {} Min.",
+  "Could not sync: the lists kept changing - try again": "Synchronisieren nicht möglich: Die Listen änderten sich ständig – versuche es erneut",
   "Sync with BrowserCraft": "Mit BrowserCraft synchronisieren",
   "Through Dropbox or Google Drive: AndroidCraft and BrowserCraft on your PC share one encrypted file, suppa-vault.json. Use the same passphrase everywhere. Without it the file is unreadable, also for Dropbox and Google": "Über Dropbox oder Google Drive: AndroidCraft und BrowserCraft auf deinem PC teilen eine verschlüsselte Datei, suppa-vault.json. Verwende überall dieselbe Passphrase. Ohne sie ist die Datei unlesbar, auch für Dropbox und Google",
   "File": "Datei",
@@ -1585,6 +1603,15 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Während Sie eine Adresse eingeben, schlägt Ihre Suchmaschine Suchen vor (sie erhält, was Sie eingeben; nie in Inkognito-Tabs)"
  },
  "es": {
+  "User name: {}": "Nombre de usuario: {}",
+  "Can't open {}": "No se puede abrir {}",
+  "Delete data of {}?": "¿Eliminar los datos de {}?",
+  "You will be signed out of {}. Other sites keep their data.": "Se cerrará tu sesión en {}. Los demás sitios conservan sus datos.",
+  "AndroidCraft {} is available": "AndroidCraft {} está disponible",
+  "What's new in AndroidCraft {}": "Novedades de AndroidCraft {}",
+  "just now": "ahora mismo",
+  "{} min ago": "hace {} min",
+  "Could not sync: the lists kept changing - try again": "No se pudo sincronizar: las listas cambiaban sin parar; inténtalo de nuevo",
   "Sync with BrowserCraft": "Sincronizar con BrowserCraft",
   "Through Dropbox or Google Drive: AndroidCraft and BrowserCraft on your PC share one encrypted file, suppa-vault.json. Use the same passphrase everywhere. Without it the file is unreadable, also for Dropbox and Google": "Mediante Dropbox o Google Drive: AndroidCraft y BrowserCraft en tu PC comparten un archivo cifrado, suppa-vault.json. Usa la misma frase de contraseña en todas partes. Sin ella el archivo es ilegible, también para Dropbox y Google",
   "File": "Archivo",
@@ -2374,6 +2401,15 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Mientras escribes una dirección, tu buscador sugiere búsquedas (recibe lo que escribes; nunca en pestañas de incógnito)"
  },
  "zh": {
+  "User name: {}": "用户名：{}",
+  "Can't open {}": "无法打开 {}",
+  "Delete data of {}?": "删除 {} 的数据？",
+  "You will be signed out of {}. Other sites keep their data.": "你将退出 {}。其他网站的数据会保留。",
+  "AndroidCraft {} is available": "AndroidCraft {} 已推出",
+  "What's new in AndroidCraft {}": "AndroidCraft {} 的新功能",
+  "just now": "刚刚",
+  "{} min ago": "{} 分钟前",
+  "Could not sync: the lists kept changing - try again": "无法同步：列表一直在变化——请重试",
   "Sync with BrowserCraft": "与 BrowserCraft 同步",
   "Through Dropbox or Google Drive: AndroidCraft and BrowserCraft on your PC share one encrypted file, suppa-vault.json. Use the same passphrase everywhere. Without it the file is unreadable, also for Dropbox and Google": "通过 Dropbox 或 Google 云端硬盘：AndroidCraft 与电脑上的 BrowserCraft 共用一个加密文件 suppa-vault.json。请在各处使用相同的口令。没有口令，文件无法读取，Dropbox 和 Google 也不行",
   "File": "文件",

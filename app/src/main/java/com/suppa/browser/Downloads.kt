@@ -266,7 +266,7 @@ object Downloads {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             MainActivity.act.startActivity(i)
         } catch (e: Exception) {
-            Popup.message("Can't open ${d.name}", "No app on this phone opens this kind of file.")
+            Popup.message(I18n.f("Can't open {}", d.name), "No app on this phone opens this kind of file.")
         }
     }
 
