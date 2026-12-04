@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_or_text">拨打或发短信</string>
+    <string name="search_in_app">在 AndroidCraft 中搜索</string>
+</resources>

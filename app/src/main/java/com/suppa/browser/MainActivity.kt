@@ -603,6 +603,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Tabs.activeView()?.onResume()
+        // Waze installed or removed meanwhile: its item in the text menu follows.
+        U.bg { WazeActivity.sync(applicationContext) }
     }
 
     /** Update / restore: AndroidCraft starts again with the same tabs. */

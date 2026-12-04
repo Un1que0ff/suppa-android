@@ -26,6 +26,7 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="http" />
         </intent>
+        <package android:name="com.waze" />
     </queries>
 
     <application
@@ -79,7 +80,38 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
             <!-- Selected text in any app (and in pages here): search it -->
-            <intent-filter android:label="Search in AndroidCraft">
+            <intent-filter android:label="@string/search_in_app">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Call or text" in the menu of text selected in pages here (a phone number) -->
+        <activity
+            android:name=".PhoneActivity"
+            android:exported="false"
+            android:label="@string/call_or_text"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Waze" in the menu of text selected in pages here (an address); only while Waze is installed -->
+        <activity
+            android:name=".WazeActivity"
+            android:exported="false"
+            android:enabled="false"
+            android:label="Waze"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
