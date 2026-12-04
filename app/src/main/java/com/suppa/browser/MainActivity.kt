@@ -276,6 +276,7 @@ class MainActivity : Activity() {
     /** Swiped down, at the top, a new page, another tab...: the bar comes back. */
     fun showBar(animate: Boolean) {
         if (barTarget == 0f && barF == 0f) return
+        if (!animate) U.log("bar: show (at once, from ${Throwable().stackTrace.getOrNull(1)})")
         if (animate) animateBar(0f)
         else {
             barAnim?.cancel()

@@ -526,7 +526,7 @@ object Tabs {
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             val t = tabOf(view) ?: return
-            if (t === activeTab()) MainActivity.act.showBar(true)
+            if (t === activeTab()) { if (!MainActivity.act.barShown()) U.log("bar: show (page started $url)"); MainActivity.act.showBar(true) }
             t.reader = false
             pageUrl[view] = url
             t.url = url
