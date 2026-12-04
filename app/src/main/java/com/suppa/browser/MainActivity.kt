@@ -275,8 +275,10 @@ class MainActivity : Activity() {
         barMovedAt = System.currentTimeMillis()
         barAnim?.cancel()
         barAnim = android.animation.ValueAnimator.ofFloat(barF, to).apply {
-            duration = (Math.abs(barF - to) * 200).toLong().coerceAtLeast(60)
-            interpolator = android.view.animation.DecelerateInterpolator(1.5f)
+            // Moved by a swipe (the page scrolls along): slower and even, so the scroll, which
+            // shows up a fraction of a frame early or late, is never more than a pixel or two off.
+            duration = (Math.abs(barF - to) * (if (keep) 300 else 200)).toLong().coerceAtLeast(60)
+            interpolator = if (keep) android.view.animation.LinearInterpolator() else android.view.animation.DecelerateInterpolator(1.5f)
             val gen = ++barGen
             var keptF = barF
             addUpdateListener {
