@@ -138,6 +138,7 @@ class MainActivity : Activity() {
                 // Keyboard closed (Back): the address field stops typing, its buttons come back.
                 val up = ime.bottom > 0
                 if (keyboardUp && !up) Bar.post("{\"type\":\"keyboard_closed\"}")
+                if (up != keyboardUp) U.log("bar: keyboard ${if (up) "up" else "down"} (ime=${ime.bottom})")
                 if (up) showBar(false)
                 keyboardUp = up
             }
