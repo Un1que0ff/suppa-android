@@ -53,8 +53,11 @@
   #found .row .tx { min-width: 0; flex: 1 1 auto; }
   #found .row .a, #found .row .b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #found .row .b { font-weight: 400; font-size: 9pt; color: var(--muted); }
-  #seg { flex: 1 1 auto; display: flex; justify-content: center; gap: 4px; }
-  #seg button { border-color: transparent; background: transparent; color: var(--muted); padding: 0 14px; }
+  /* (Long names, as in Russian, are cut short: the row never wraps, only the search row goes below.) */
+  #seg { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; gap: 4px; }
+  #seg button { border-color: transparent; background: transparent; color: var(--muted); padding: 0 10px; min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; }
+  #seg button .count { flex: 0 0 auto; }
+  #top > button { flex: 0 0 auto; }
   #seg button.on { background: var(--accent); color: var(--on-accent); }
   #seg button.on.inc { background: var(--incognito); color: #fff; }
   .count { min-width: 22px; height: 22px; padding: 0 5px; border: 2px solid currentColor; border-radius: 6px; display: inline-grid; place-items: center; font-size: 9pt; }

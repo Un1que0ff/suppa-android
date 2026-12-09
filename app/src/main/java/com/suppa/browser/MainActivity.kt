@@ -649,7 +649,7 @@ class MainActivity : Activity() {
 
     /** Update / restore: AndroidCraft starts again with the same tabs. */
     fun restart(saveSession: Boolean = true) {
-        if (saveSession) Tabs.saveSession()
+        if (saveSession) Tabs.saveSession(sync = true)
         // A restored backup's session.txt must not be overwritten on the way out.
         restarting = true
         CookieManager.getInstance().flush()

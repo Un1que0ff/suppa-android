@@ -55,6 +55,8 @@ class Tab(val id: Int, var url: String, val incognito: Boolean) {
     /** Its view was made for dark pages (Dark websites on, dark theme). */
     var darkView = false
     var thumb: ByteArray? = null
+    /** Its picture's file in files/thumbs (kept when the tab is unloaded or AndroidCraft restarts). */
+    var thumbFile = ""
     var thumbVer = 0
     /** Opened by a link from another app: Back with no page to go back to returns there. */
     var fromApp = false
@@ -866,9 +868,21 @@ object Tabs {
                         bmp.recycle()
                         small.recycle()
                         val bytes = out.toByteArray()
+                        // Stored right away (never an incognito page): the grid keeps the picture
+                        // after the page is unloaded, and after a restart or an update.
+                        val name = if (t.incognito) "" else try {
+                            val n = "t${System.currentTimeMillis()}_${t.id}.jpg"
+                            thumbsDir().mkdirs()
+                            File(thumbsDir(), n).writeBytes(bytes)
+                            n
+                        } catch (_: Exception) { "" }
                         U.ui {
                             t.thumb = bytes
                             t.thumbVer++
+                            if (name.isNotEmpty()) {
+                                t.thumbFile = name
+                                changed()
+                            }
                             Switcher.refresh()
                             done?.invoke()
                         }
@@ -1035,7 +1049,10 @@ object Tabs {
 
     private val filesLock = Any()
 
-    fun saveSession(full: Boolean = true) {
+    private fun thumbsDir() = File(U.ctx.filesDir, "thumbs")
+
+    /** [sync]: written before this returns (AndroidCraft is about to close, e.g. for an update). */
+    fun saveSession(full: Boolean = true, sync: Boolean = false) {
         val normal = tabs.filter { !it.incognito }
         val act = activeTab()
         val activeIdx = if (act != null && !act.incognito) normal.indexOf(act) else 0
@@ -1050,17 +1067,28 @@ object Tabs {
             if (t.group != 0) sb.append("#tabgroup\t$i\t${t.group}\n")
             if (t.keepAwake) sb.append("#tabawake\t$i\n")
             if (t.title.isNotEmpty()) sb.append("#tabtitle\t$i\t${t.title.replace('\t', ' ').replace('\n', ' ')}\n")
+            if (t.thumbFile.isNotEmpty()) sb.append("#tabthumb\t$i\t${t.thumbFile}\n")
         }
         U.writeAtomic(sessionFile(), sb.toString())
         if (!full) return
         // Each tab's earlier pages, so Back still goes back after a restart. Each file starts
         // with the tab's address, so it is only given back to that same page.
         val hist = normal.map { t -> historyOf(t)?.let { t.url to it } }
-        val thumbs = normal.map { it.thumb }
+        // A picture that has no file yet (from before 0.5.8): it gets one now.
+        val missing = normal.filter { it.thumb != null && it.thumbFile.isEmpty() }.map { t ->
+            t.thumbFile = "t${System.currentTimeMillis()}_${t.id}.jpg"
+            t.thumbFile to t.thumb!!
+        }
+        if (missing.isNotEmpty()) {
+            // (Their names go into session.txt too.)
+            val i0 = sb.length
+            normal.forEachIndexed { i, t -> if (missing.any { it.first == t.thumbFile }) sb.append("#tabthumb\t$i\t${t.thumbFile}\n") }
+            if (sb.length > i0) U.writeAtomic(sessionFile(), sb.toString())
+        }
+        val keep = normal.map { it.thumbFile }.filter { it.isNotEmpty() }.toSet()
         val hdir = File(U.ctx.filesDir, "history")
-        // Thumbnails of the saved tabs, so the grid has pictures after a restart.
-        val dir = File(U.ctx.cacheDir, "thumbs")
-        U.bg {
+        val dir = thumbsDir()
+        val write = {
             synchronized(filesLock) {
                 hdir.mkdirs()
                 hdir.listFiles()?.forEach { it.delete() }
@@ -1071,10 +1099,15 @@ object Tabs {
                     }
                 }
                 dir.mkdirs()
-                dir.listFiles()?.forEach { it.delete() }
-                thumbs.forEachIndexed { i, b -> b?.let { File(dir, "$i.jpg").writeBytes(it) } }
+                missing.forEach { (n, b) -> try { File(dir, n).writeBytes(b) } catch (_: Exception) { } }
+                // Pictures of closed tabs go (not one just taken: its tab may not know it yet).
+                val old = System.currentTimeMillis() - 60_000
+                dir.listFiles()?.forEach { if (it.name !in keep && it.lastModified() < old) it.delete() }
+                // (Pictures of AndroidCraft before 0.5.8, in the cache.)
+                File(U.ctx.cacheDir, "thumbs").takeIf { it.isDirectory }?.deleteRecursively()
             }
         }
+        if (sync) write() else U.bg { write() }
     }
 
     /** Start: the tabs from last time (only the selected one loads). */
@@ -1113,6 +1146,13 @@ object Tabs {
                 }
                 "#tabawake" -> if (p.size == 2) p[1].toIntOrNull()?.let { tabs.getOrNull(it)?.keepAwake = true }
                 "#tabtitle" -> if (p.size >= 3) p[1].toIntOrNull()?.let { tabs.getOrNull(it)?.title = p.drop(2).joinToString(" ") }
+                "#tabthumb" -> if (p.size == 3 && !p[2].contains('/')) p[1].toIntOrNull()?.let { i ->
+                    val t = tabs.getOrNull(i) ?: return@let
+                    File(thumbsDir(), p[2]).takeIf { it.isFile }?.let { f ->
+                        t.thumb = try { f.readBytes() } catch (_: Exception) { null }
+                        if (t.thumb != null) t.thumbFile = p[2]
+                    }
+                }
             }
         }
         cleanupGroups()
