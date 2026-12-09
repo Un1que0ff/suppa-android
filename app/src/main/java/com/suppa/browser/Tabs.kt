@@ -161,7 +161,14 @@ object Tabs {
         if (wasActive) {
             val next = opener?.let { tabs.indexOf(it) } ?: -1
             active = -1
-            activate(if (next >= 0) next else (i - 1).coerceIn(0, tabs.size - 1).let { if (i < tabs.size) i else it })
+            // The neighbour of the same kind (closing a normal tab never shows an incognito one).
+            val near = (i until tabs.size).firstOrNull { tabs[it].incognito == t.incognito }
+                ?: (i - 1 downTo 0).firstOrNull { tabs[it].incognito == t.incognito }
+            if (next < 0 && near == null) {
+                newTab(null, true, t.incognito, tabs.size)
+                return
+            }
+            activate(if (next >= 0) next else near!!)
         } else {
             if (i < active) active--
             changed()
@@ -361,6 +368,8 @@ object Tabs {
     fun unload(t: Tab) {
         if (t === activeTab() || t.view == null) return
         t.view?.url?.let { if (it.startsWith("http") || it.startsWith("https")) t.url = it }
+        // Its earlier pages are kept: Back still works when it loads again.
+        t.history = historyOf(t)
         destroyView(t)
         changed()
     }
@@ -370,7 +379,7 @@ object Tabs {
     }
 
     private fun trimLive() {
-        val live = tabs.filter { it.view != null && it !== activeTab() && !it.keepAwake }.sortedBy { it.lastActive }
+        val live = tabs.filter { it.view != null && it !== activeTab() && !it.keepAwake && !it.playing }.sortedBy { it.lastActive }
         val extra = live.size - (MAX_LIVE - 1)
         if (extra > 0) live.take(extra).forEach { unload(it) }
     }
@@ -381,7 +390,7 @@ object Tabs {
         if (limit > 0) {
             val now = System.currentTimeMillis()
             // (Not a site that may show notifications: they come only while it is loaded.)
-            tabs.filter { it !== activeTab() && !it.keepAwake && it.view != null && now - it.lastActive > limit * 60_000L && !Notify.allowed(it) }.forEach { unload(it) }
+            tabs.filter { it !== activeTab() && !it.keepAwake && it.view != null && now - it.lastActive > limit * 60_000L && !it.playing && !Notify.allowed(it) }.forEach { unload(it) }
         }
         U.later(60_000) { sleepTick() }
     }
@@ -532,7 +541,12 @@ object Tabs {
                 return false
             }
             if (scheme == "about" || scheme == "data" || scheme == "blob") return false
-            // intent:, mailto:, tel:, market: ... -> the app that handles it
+            // intent:, mailto:, tel:, market: ... -> the app that handles it, only after a tap
+            // (an ad in a frame, or a page by itself, can't throw you into the Play Store).
+            if (!req.isForMainFrame || !(req.hasGesture() || req.isRedirect)) {
+                U.log("app link without a tap ignored: ${url.take(80)}")
+                return true
+            }
             try {
                 val intent = if (scheme == "intent") Intent.parseUri(url, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, req.url)
                 intent.addCategory(Intent.CATEGORY_BROWSABLE)
@@ -558,7 +572,11 @@ object Tabs {
             if (Prefs.isAllowed(U.hostOf(page))) return null
             if (AdBlock.shouldBlock(url, page, req.requestHeaders["Accept"] ?: "")) {
                 t.blocked++
-                requestSync()
+                // (Many at once on an ad-heavy page: the count is shown a few times a second at most.)
+                if (!blockedPending) {
+                    blockedPending = true
+                    U.later(300) { blockedPending = false; requestSync() }
+                }
                 return WebResourceResponse("text/plain", "utf-8", 200, "OK", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
             }
             return null
@@ -568,6 +586,8 @@ object Tabs {
             val t = tabOf(view) ?: return
             if (t === activeTab()) { if (!MainActivity.act.barShown()) U.log("bar: show (page started $url)"); MainActivity.act.showBar(true) }
             t.reader = false
+            // A new page: the old one's sound has stopped (else it would keep the tab awake).
+            t.playing = false
             pageUrl[view] = url
             t.url = url
             t.loading = true
@@ -667,6 +687,7 @@ object Tabs {
             val t = tabOf(view)
             U.log("page process gone (crash=${detail.didCrash()}) ${t?.url}")
             if (t != null) {
+                t.history = historyOf(t)
                 destroyView(t)
                 if (t === activeTab()) U.later(100) { activate(tabs.indexOf(t)) }
                 changed()
@@ -958,6 +979,8 @@ object Tabs {
 
     private var syncPending = false
     private var savePending = false
+
+    @Volatile private var blockedPending = false
 
     fun requestSync() {
         if (syncPending) return

@@ -337,7 +337,6 @@ class MainActivity : Activity() {
         // A hide waiting for the page to stop is called off.
         if (hideWaiting) { hideWaiting = false; stage.removeCallbacks(hideRetry) }
         if (barTarget == 0f && barF == 0f) return
-        if (!animate) U.log("bar: show (at once, from ${Throwable().stackTrace.getOrNull(1)})")
         if (animate) animateBar(0f, force, keep)
         else {
             barAnim?.cancel(); barGen++
@@ -349,6 +348,12 @@ class MainActivity : Activity() {
     }
 
     /** Address field focused: the suggestions list (in the bar) takes the page's place. */
+    /** The address field stops typing (a link from another app, a notification): the page comes back. */
+    fun endTyping() {
+        if (typing) Bar.post("{\"type\":\"keyboard_closed\"}")
+        setTyping(false)
+    }
+
     fun setTyping(on: Boolean) {
         if (typing == on) return
         typing = on
@@ -463,6 +468,7 @@ class MainActivity : Activity() {
         // A website's notification was tapped: its tab.
         if (i.hasExtra(Notify.EXTRA_TAB)) {
             if (Tabs.tabs.isEmpty()) Tabs.restore(activateSaved = false)
+            endTyping()
             return Notify.opened(i)
         }
         val text = { s: String? -> s?.trim()?.takeIf { it.isNotEmpty() }?.let { t -> Regex("https?://\\S+").find(t)?.value ?: U.normalizeInput(t, Prefs.searchBase()) } }
@@ -487,6 +493,9 @@ class MainActivity : Activity() {
         Find.close()
         Switcher.close()
         hideKeyboard()
+        // Left while typing an address: the field could stay in typing mode, with the page
+        // hidden behind it (a black screen under the bar).
+        endTyping()
         showBar(false)
         // Opened from another app (not shared or searched here): Back returns to that app.
         val fromApp = i.action == Intent.ACTION_VIEW && i.getStringExtra("com.android.browser.application_id") != packageName

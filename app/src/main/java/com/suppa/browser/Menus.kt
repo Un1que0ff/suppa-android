@@ -68,6 +68,8 @@ object Menus {
             Item(10, "Find in page").glyph("search").enabled(v != null),
             Item(35, "Reader mode").glyph("reader").checked(t?.reader == true).enabled(web),
             Item(66, "Translate page").glyph("translate").enabled(web),
+            // (Light pages shown dark: Android does it only while AndroidCraft's theme is dark.)
+            Item(67, "Dark websites").glyph("moon").checked(Prefs.darkPages && Prefs.dark).enabled(Prefs.dark),
             Item(12, "Desktop site").glyph("desktop").checked(t?.desktop == true),
             Item(13, "Full screen").glyph("fullscreen"),
             Item.sep(),
@@ -155,6 +157,11 @@ object Menus {
                 34 -> Commands.run("devtools")
                 35 -> Commands.run("reader")
                 66 -> Commands.run("translate_page")
+                67 -> {
+                    Prefs.darkPages = !Prefs.darkPages
+                    Prefs.save()
+                    Tabs.applySettings()
+                }
                 36 -> U.later(30) { Commands.run("site_info") }
                 37 -> Commands.run("copy_link")
                 38 -> U.later(30) { Commands.run("add_home") }

@@ -15,17 +15,19 @@ object Icons {
         "red" to "#ff8a8a", "blue" to "#5b9dff", "orange" to "#ff9a3c", "pink" to "#ff6fb5",
     )
 
-    /** The icon colour nearest to the accent (any custom colour or the phone's own). */
+    /** The icon colour nearest to the accent (any custom colour or the phone's own), by its hue:
+     *  teal and turquoise get the cyan icon, not the green one. */
     fun nameFor(accent: String): String {
         val c = accent.removePrefix("#").toLongOrNull(16) ?: return "purple"
-        fun ch(v: Long, s: Int) = (v shr s and 255).toDouble()
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(c.toInt() or 0xff000000.toInt(), hsv)
+        // Grey (no colour of its own): the default icon.
+        if (hsv[1] < 0.12f) return "purple"
         return COLORS.minByOrNull { (_, hex) ->
-            val o = hex.removePrefix("#").toLong(16)
-            // Weighted RGB distance (green counts most for the eye).
-            val dr = ch(c, 16) - ch(o, 16)
-            val dg = ch(c, 8) - ch(o, 8)
-            val db = ch(c, 0) - ch(o, 0)
-            2 * dr * dr + 4 * dg * dg + 3 * db * db
+            val o = FloatArray(3)
+            android.graphics.Color.colorToHSV(hex.removePrefix("#").toLong(16).toInt() or 0xff000000.toInt(), o)
+            val d = Math.abs(hsv[0] - o[0])
+            minOf(d, 360f - d)
         }?.first ?: "purple"
     }
 

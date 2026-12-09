@@ -43,16 +43,27 @@ object U {
     private val logFile by lazy { File(dataDir(), "suppa.log") }
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
 
+    /** The log file is written on its own thread (never a disk write while you scroll). */
+    private val logWriter = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     fun log(msg: String) {
         android.util.Log.i("AndroidCraft", msg)
-        try {
-            if (logFile.length() > 512 * 1024) logFile.writeText("")
-            logFile.appendText("${stamp.format(Date())}  $msg\n")
-        } catch (_: Exception) {
+        val at = System.currentTimeMillis()
+        logWriter.execute {
+            try {
+                // Too long: the newer half stays.
+                if (logFile.length() > 512 * 1024) logFile.writeText(logFile.readText().takeLast(256 * 1024).substringAfter('\n'))
+                logFile.appendText("${stamp.format(Date(at))}  $msg\n")
+            } catch (_: Exception) {
+            }
         }
     }
 
-    fun readLog(): String = try { logFile.readText().takeLast(20000) } catch (_: Exception) { "" }
+    fun readLog(): String = try {
+        // (What was logged just before is written first.)
+        logWriter.submit {}.get(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        logFile.readText().takeLast(20000)
+    } catch (_: Exception) { try { logFile.readText().takeLast(20000) } catch (_: Exception) { "" } }
 
     /** A file of the scripts folder: the user's copy if there is one, else the built-in one. */
     fun script(name: String): String? {

@@ -32,6 +32,9 @@ object Bar {
         when (s("cmd")) {
             "ready" -> {
                 ready = true
+                // A (re)loaded bar knows nothing yet.
+                lastSync = ""
+                lastProgress = -1
                 U.log("startup: bar ready at ${System.currentTimeMillis() - U.startedAt} ms")
                 pushTheme()
                 sync()
@@ -113,6 +116,8 @@ object Bar {
     }
 
     fun progress(p: Int) {
+        if (p == lastProgress) return
+        lastProgress = p
         post(U.obj("type" to "progress", "p" to p))
     }
 
@@ -138,14 +143,19 @@ object Bar {
         val ads = if (!Prefs.adblock) "off" else if (Prefs.isAllowed(host)) "site" else "on"
         val v = t?.view
         val inc = t?.incognito ?: false
-        post(
-            U.obj(
+        val msg = U.obj(
                 "type" to "sync", "tabs" to list, "active" to Tabs.active, "url" to url, "blocked" to (t?.blocked ?: 0),
                 "ads" to ads, "back" to (v?.canGoBack() ?: false), "fwd" to (v?.canGoForward() ?: false), "max" to true,
                 "inc" to inc, "groups" to Tabs.groupsJson(), "star" to (url.isNotEmpty() && Saved.contains(url)),
                 "count" to Tabs.tabs.count { it.incognito == inc }, "progress" to (if (t?.loading == true) t.progress else 100),
                 "secure" to url.startsWith("https:"),
-            ),
-        )
+            ).toString()
+        // Nothing new (a page's ads counted, a title set again): the bar is not drawn again.
+        if (msg == lastSync) return
+        lastSync = msg
+        post(msg)
     }
+
+    private var lastSync = ""
+    private var lastProgress = -1
 }

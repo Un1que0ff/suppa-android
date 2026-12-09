@@ -146,7 +146,14 @@ object Popup {
     ) {
         // Tapping the button of the menu that was just closed by that tap: stays closed.
         // (Not a popup opened by a choice in the one that just closed: "Update now" -> "Downloading...".)
-        if (!picking && !visible && key == hiddenKey && System.currentTimeMillis() - hiddenAt < 350) return
+        // (Never a dialog: a page's second alert() right after the first must still come, or
+        // the page would wait for its answer forever.)
+        if (key != "dialog" && !picking && !visible && key == hiddenKey && System.currentTimeMillis() - hiddenAt < 350) return
+        // A dialog while another is open (two alerts, a permission question): it waits its turn.
+        if (key == "dialog" && onPick != null && this.key == "dialog") {
+            waiting.add { show(key, items, x, y, right, center, reorder, middle, pick) }
+            return
+        }
         if (onPick != null) finish(null, notify = true)
         this.key = key
         ax = x
@@ -184,7 +191,12 @@ object Popup {
             picking = true
             try { cb(id) } finally { picking = false }
         }
+        // The next dialog that waited (unless the answer itself opened a popup).
+        if (onPick == null && waiting.isNotEmpty()) waiting.removeAt(0).invoke()
     }
+
+    /** Dialogs waiting for the open one to be answered. */
+    private val waiting = mutableListOf<() -> Unit>()
 
     /** A choice's code is running: popups it opens are shown. */
     private var picking = false

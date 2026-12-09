@@ -170,6 +170,8 @@ object Notify {
             ?: Tabs.tabs.firstOrNull { !it.incognito && site.isNotEmpty() && U.hostOf(it.url) == site }
         if (t == null) {
             if (url.startsWith("http")) Tabs.newTab(url, true, false, Tabs.tabs.size)
+            // (Started by the tap with the tabs restored but none shown yet: the last one.)
+            else if (Tabs.activeView() == null) { if (Tabs.tabs.isEmpty()) Tabs.newTab() else Tabs.activate(Tabs.active.coerceIn(0, Tabs.tabs.size - 1)) }
         } else {
             if (Switcher.shown) Switcher.close()
             Tabs.activate(Tabs.tabs.indexOf(t))
