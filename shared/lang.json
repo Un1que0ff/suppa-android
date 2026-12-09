@@ -7,6 +7,8 @@
   "zh": "中文"
  },
  "ru": {
+  "Black (OLED)": "Чёрный (OLED)",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "Тёмные сайты чисто чёрными, а не тёмно-серыми (чёрные пиксели на OLED-экранах выключены)",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Ответы о камере, микрофоне, местоположении и уведомлениях, которые помнит AndroidCraft. × = спросить снова",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft запомнит ваш ответ для этого сайта.",
   "Website notifications": "Уведомления сайтов",
@@ -807,6 +809,8 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Пока вы вводите адрес, поисковик предлагает запросы (он получает то, что вы вводите; никогда во вкладках инкогнито)"
  },
  "de": {
+  "Black (OLED)": "Schwarz (OLED)",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "Dunkle Websites in reinem Schwarz statt Dunkelgrau (schwarze Pixel sind auf OLED-Bildschirmen aus)",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Antworten zu Kamera, Mikrofon, Standort und Benachrichtigungen, die AndroidCraft sich merkt. × = erneut fragen",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft merkt sich deine Antwort für diese Website.",
   "Website notifications": "Benachrichtigungen von Websites",
@@ -1607,6 +1611,8 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Während Sie eine Adresse eingeben, schlägt Ihre Suchmaschine Suchen vor (sie erhält, was Sie eingeben; nie in Inkognito-Tabs)"
  },
  "es": {
+  "Black (OLED)": "Negro (OLED)",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "Sitios oscuros en negro puro en lugar de gris oscuro (los píxeles negros se apagan en pantallas OLED)",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Respuestas sobre cámara, micrófono, ubicación y notificaciones que AndroidCraft recuerda. × = volver a preguntar",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft recuerda tu respuesta para este sitio.",
   "Website notifications": "Notificaciones de sitios web",
@@ -2407,6 +2413,8 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Mientras escribes una dirección, tu buscador sugiere búsquedas (recibe lo que escribes; nunca en pestañas de incógnito)"
  },
  "zh": {
+  "Black (OLED)": "纯黑 (OLED)",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "深色网站使用纯黑而不是深灰（OLED 屏幕上黑色像素不发光）",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "AndroidCraft 记住的摄像头、麦克风、位置和通知的回答。× = 重新询问",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft 会记住你对此网站的回答。",
   "Website notifications": "网站通知",

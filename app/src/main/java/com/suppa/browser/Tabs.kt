@@ -52,6 +52,8 @@ class Tab(val id: Int, var url: String, val incognito: Boolean) {
     var playing = false
     var lastActive = System.currentTimeMillis()
     var desktop = false
+    /** Its view was made for dark pages (Dark websites on, dark theme). */
+    var darkView = false
     var thumb: ByteArray? = null
     var thumbVer = 0
     /** Opened by a link from another app: Back with no page to go back to returns there. */
@@ -439,7 +441,11 @@ object Tabs {
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     fun createView(t: Tab): WebView {
         val act = MainActivity.act
-        val v = PageView(act)
+        // Websites are told "dark" only when Dark websites is on (else the phone's dark app
+        // theme made some sites half dark: black background behind dark text).
+        val dark = pagesDark()
+        val v = PageView(android.view.ContextThemeWrapper(act, if (dark) R.style.SuppaPageDark else R.style.SuppaPageLight))
+        t.darkView = dark
         act.timersFor(v)
         if (t.incognito && !useIncognitoProfile(v)) U.log("incognito tab shares cookies (WebView without profiles)")
         t.view = v
@@ -485,8 +491,24 @@ object Tabs {
 
     private val lastTouch = FloatArray(2)
 
+    private fun pagesDark() = Prefs.darkPages && Prefs.dark
+
     /** Settings changed (text size, ad blocker...): applied to the loaded pages. */
     fun applySettings() {
+        // Dark websites turned on or off: the pages are made again (a page's light or dark
+        // preference is fixed when its view is made). They keep their back pages.
+        val dark = pagesDark()
+        val stale = tabs.filter { it.view != null && it.darkView != dark }
+        if (stale.isNotEmpty()) {
+            val cur = activeTab()
+            for (t in stale) {
+                t.view?.url?.let { if (it.startsWith("http")) t.url = it }
+                t.history = historyOf(t)
+                destroyView(t)
+            }
+            if (cur != null && cur in stale) { active = -1; activate(tabs.indexOf(cur)) }
+            changed()
+        }
         for (t in tabs) {
             val v = t.view ?: continue
             v.settings.textZoom = Prefs.textZoom

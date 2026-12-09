@@ -70,6 +70,7 @@ object Menus {
             Item(66, "Translate page").glyph("translate").enabled(web),
             // (Light pages shown dark: Android does it only while AndroidCraft's theme is dark.)
             Item(67, "Dark websites").glyph("moon").checked(Prefs.darkPages && Prefs.dark).enabled(Prefs.dark),
+            Item(68, "Black (OLED)").glyph("moon").checked(Prefs.blackPages && Prefs.darkPages && Prefs.dark).enabled(Prefs.darkPages && Prefs.dark),
             Item(12, "Desktop site").glyph("desktop").checked(t?.desktop == true),
             Item(13, "Full screen").glyph("fullscreen"),
             Item.sep(),
@@ -157,6 +158,13 @@ object Menus {
                 34 -> Commands.run("devtools")
                 35 -> Commands.run("reader")
                 66 -> Commands.run("translate_page")
+                68 -> {
+                    Prefs.blackPages = !Prefs.blackPages
+                    Prefs.save()
+                    Content.invalidate()
+                    // (The page script is added when a page starts: this page loads again.)
+                    Tabs.activeView()?.reload()
+                }
                 67 -> {
                     Prefs.darkPages = !Prefs.darkPages
                     Prefs.save()

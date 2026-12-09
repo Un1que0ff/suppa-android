@@ -6,6 +6,10 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- The pages' own theme: websites see "light" (prefers-color-scheme) unless
+         Dark websites is on, whatever AndroidCraft's own colours are. -->
+    <style name="SuppaPageLight" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="SuppaPageDark" parent="android:Theme.Material.NoActionBar" />
     <style name="SuppaDialog" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#b07cff</item>
     </style>

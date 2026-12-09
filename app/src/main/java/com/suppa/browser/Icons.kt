@@ -11,7 +11,7 @@ import android.content.pm.PackageManager
  */
 object Icons {
     private val COLORS = listOf(
-        "purple" to "#b07cff", "green" to "#4cd37b", "cyan" to "#3cd6e0", "yellow" to "#ffd43b",
+        "purple" to "#b07cff", "green" to "#4cd37b", "mint" to "#52b28d", "cyan" to "#3cd6e0", "yellow" to "#ffd43b",
         "red" to "#ff8a8a", "blue" to "#5b9dff", "orange" to "#ff9a3c", "pink" to "#ff6fb5",
     )
 

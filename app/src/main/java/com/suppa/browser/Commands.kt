@@ -193,7 +193,7 @@ object Find {
 object Scripts {
     private val DEFAULTS = listOf(
         "ui.html", "ui.css", "ui.js", "mobile.css", "mobile.js", "menu.html", "tabs.html", "settings.html",
-        "newtab.html", "history.html", "downloads.html", "cookies.js", "youtube.js", "page.js", "reader.js", "README.txt",
+        "newtab.html", "history.html", "downloads.html", "cookies.js", "youtube.js", "page.js", "reader.js", "translate.js", "black.js", "README.txt",
         "filters/my-filters.txt", "userscripts/_example.js",
     )
 

@@ -399,6 +399,10 @@
         <div class="label">Dark websites<small>Light pages are shown dark while AndroidCraft uses a dark theme</small></div>
         <label class="sw"><input type="checkbox" id="dark_pages"><span></span></label>
       </div>
+      <div class="row" data-only-android>
+        <div class="label">Black (OLED)<small>Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)</small></div>
+        <label class="sw"><input type="checkbox" id="black_pages"><span></span></label>
+      </div>
       <div class="row">
         <div class="label">Zoom on every website<small>Pinch to zoom also where a site turned zooming off</small></div>
         <label class="sw"><input type="checkbox" id="force_zoom"><span></span></label>
@@ -683,7 +687,7 @@
 const $ = (id) => document.getElementById(id);
 const post = (m) => window.chrome.webview.postMessage(m);
 const set = (key, value) => post({ cmd: 'set', key, value });
-const COLORS = ['#b07cff', '#4cd37b', '#3cd6e0', '#ffd43b', '#ff8a8a', '#5b9dff', '#ff9a3c', '#ff6fb5'];
+const COLORS = ['#b07cff', '#4cd37b', '#52b28d', '#3cd6e0', '#ffd43b', '#ff8a8a', '#5b9dff', '#ff9a3c', '#ff6fb5'];
 let S = null;
 
 function onColor(hex) {
@@ -818,7 +822,7 @@ function chipList(box, items, label, onRemove) {
   }
 }
 function renderBrowsing() {
-  for (const k of ['hide_bar', 'search_suggest', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) $(k).checked = !!S[k];
+  for (const k of ['hide_bar', 'search_suggest', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'black_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) $(k).checked = !!S[k];
   renderAdblock();
   const ls = $('language');
   if (S.languages && !ls.options.length) {
@@ -837,7 +841,7 @@ function renderBrowsing() {
   chipList($('site_perms'), sp, (p) => p.site + ': ' + p.what + (p.allow ? ' allowed' : ' blocked'), (p) => set('site_perm_remove', p.key));
 }
 $('language').addEventListener('change', () => set('language', $('language').value));
-for (const k of ['hide_bar', 'search_suggest', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) {
+for (const k of ['hide_bar', 'search_suggest', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'black_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) {
   $(k).addEventListener('change', () => set(k, $(k).checked));
 }
 

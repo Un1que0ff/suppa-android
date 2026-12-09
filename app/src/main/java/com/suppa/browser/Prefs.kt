@@ -62,6 +62,8 @@ object Prefs {
     var pullRefresh = true
     var swipeTabs = true
     var darkPages = false
+    /** Dark websites in pure black (OLED): scripts/black.js. */
+    var blackPages = false
     var forceZoom = false
     var cleanLinks = true
     var httpsFirst = true
@@ -282,6 +284,7 @@ object Prefs {
                 "pull_refresh" -> pullRefresh = v != "0"
                 "swipe_tabs" -> swipeTabs = v != "0"
                 "dark_pages" -> darkPages = v != "0"
+                "black_pages" -> blackPages = v != "0"
                 "force_zoom" -> forceZoom = v != "0"
                 "clean_links" -> cleanLinks = v != "0"
                 "ad_lists" -> { adLists.clear(); adLists.addAll(v.split(',').map { it.trim() }.filter { id -> AdBlock.CATALOGUE.any { it.id == id } }) }
@@ -347,6 +350,7 @@ object Prefs {
         kv("pull_refresh", b(pullRefresh))
         kv("swipe_tabs", b(swipeTabs))
         kv("dark_pages", b(darkPages))
+        kv("black_pages", b(blackPages))
         kv("force_zoom", b(forceZoom))
         kv("clean_links", b(cleanLinks))
         kv("ad_lists", adLists.joinToString(","))

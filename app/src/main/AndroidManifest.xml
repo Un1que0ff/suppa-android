@@ -162,6 +162,19 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
+            android:name=".Icon_mint"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_mint"
+            android:roundIcon="@mipmap/ic_launcher_mint"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_BROWSER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".Icon_cyan"
             android:targetActivity=".MainActivity"
             android:icon="@mipmap/ic_launcher_cyan"

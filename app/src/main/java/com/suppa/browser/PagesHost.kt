@@ -38,7 +38,7 @@ object PagesHost {
         "extensions" to U.jarr(emptyList()), "version" to U.version(), "engine" to engineVersion(),
         "scripts" to U.scriptsDir().path, "data" to U.dataDir().path,
         "hide_bar" to Prefs.hideBar, "search_suggest" to Prefs.searchSuggest, "pull_refresh" to Prefs.pullRefresh, "swipe_tabs" to Prefs.swipeTabs,
-        "dark_pages" to Prefs.darkPages, "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
+        "dark_pages" to Prefs.darkPages, "black_pages" to Prefs.blackPages, "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
         "https_first" to Prefs.httpsFirst, "cookie_mode" to Prefs.cookieMode, "flash" to Prefs.flash, "web_only" to Prefs.webOnly,
         "language" to Prefs.language, "lang" to I18n.lang(), "phone_lang" to I18n.phoneLang(), "show_donate" to Prefs.showDonate,
         "languages" to U.jarr(I18n.languages().map { U.jarr(listOf(it.first, it.second)) }),
@@ -160,6 +160,7 @@ object PagesHost {
             "search_suggest" -> Prefs.searchSuggest = b
             "swipe_tabs" -> { Prefs.swipeTabs = b; theme = true }
             "dark_pages" -> { Prefs.darkPages = b; Tabs.applySettings() }
+            "black_pages" -> { Prefs.blackPages = b; content = true }
             "force_zoom" -> { Prefs.forceZoom = b; content = true }
             "clean_links" -> Prefs.cleanLinks = b
             "flash" -> { Prefs.flash = b; content = true }
@@ -196,6 +197,8 @@ object PagesHost {
             Bar.pushTheme()
             Saved.sync()
             MainActivity.act.applyPageBackground()
+            // Light / dark theme: Dark websites follows it.
+            Tabs.applySettings()
         }
         if (content) Content.invalidate()
         if (lists) AdBlock.listsChanged()
