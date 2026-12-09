@@ -70,7 +70,9 @@ object Menus {
             Item(66, "Translate page").glyph("translate").enabled(web),
             // (Light pages shown dark: Android does it only while AndroidCraft's theme is dark.)
             Item(67, "Dark websites").glyph("moon").checked(Prefs.darkPages && Prefs.dark).enabled(Prefs.dark),
-            Item(68, "Black (OLED)").glyph("moon").checked(Prefs.blackPages && Prefs.darkPages && Prefs.dark).enabled(Prefs.darkPages && Prefs.dark),
+            // (Always on with the OLED theme.)
+            Item(68, "Black (OLED)").glyph("moon").checked(Prefs.blackPagesOn() && Prefs.darkPages && Prefs.dark)
+                .enabled(Prefs.darkPages && Prefs.dark && Prefs.themeName() != "oled"),
             Item(12, "Desktop site").glyph("desktop").checked(t?.desktop == true),
             Item(13, "Full screen").glyph("fullscreen"),
             Item.sep(),

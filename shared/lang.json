@@ -8,7 +8,7 @@
  },
  "ru": {
   "Black (OLED)": "Чёрный (OLED)",
-  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "Тёмные сайты чисто чёрными, а не тёмно-серыми (чёрные пиксели на OLED-экранах выключены)",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Always on with the OLED theme": "Тёмные сайты чисто чёрными, а не тёмно-серыми (чёрные пиксели на OLED-экранах выключены). Всегда включено с темой OLED",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Ответы о камере, микрофоне, местоположении и уведомлениях, которые помнит AndroidCraft. × = спросить снова",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft запомнит ваш ответ для этого сайта.",
   "Website notifications": "Уведомления сайтов",
@@ -810,7 +810,7 @@
  },
  "de": {
   "Black (OLED)": "Schwarz (OLED)",
-  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "Dunkle Websites in reinem Schwarz statt Dunkelgrau (schwarze Pixel sind auf OLED-Bildschirmen aus)",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Always on with the OLED theme": "Dunkle Websites in reinem Schwarz statt Dunkelgrau (schwarze Pixel sind auf OLED-Bildschirmen aus). Mit dem OLED-Design immer an",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Antworten zu Kamera, Mikrofon, Standort und Benachrichtigungen, die AndroidCraft sich merkt. × = erneut fragen",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft merkt sich deine Antwort für diese Website.",
   "Website notifications": "Benachrichtigungen von Websites",
@@ -1612,7 +1612,7 @@
  },
  "es": {
   "Black (OLED)": "Negro (OLED)",
-  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "Sitios oscuros en negro puro en lugar de gris oscuro (los píxeles negros se apagan en pantallas OLED)",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Always on with the OLED theme": "Sitios oscuros en negro puro en lugar de gris oscuro (los píxeles negros se apagan en pantallas OLED). Siempre activo con el tema OLED",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Respuestas sobre cámara, micrófono, ubicación y notificaciones que AndroidCraft recuerda. × = volver a preguntar",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft recuerda tu respuesta para este sitio.",
   "Website notifications": "Notificaciones de sitios web",
@@ -2414,7 +2414,7 @@
  },
  "zh": {
   "Black (OLED)": "纯黑 (OLED)",
-  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens)": "深色网站使用纯黑而不是深灰（OLED 屏幕上黑色像素不发光）",
+  "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Always on with the OLED theme": "深色网站使用纯黑而不是深灰（OLED 屏幕上黑色像素不发光）。使用 OLED 主题时始终开启",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "AndroidCraft 记住的摄像头、麦克风、位置和通知的回答。× = 重新询问",
   "AndroidCraft remembers your answer for this site.": "AndroidCraft 会记住你对此网站的回答。",
   "Website notifications": "网站通知",

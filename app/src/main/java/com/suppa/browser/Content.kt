@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
         }
         if (Prefs.forceZoom) sb.append("\n;").append(FORCE_ZOOM)
         // (It does something only on darkened pages: it checks that itself.)
-        if (Prefs.blackPages) sb.append("\n;").append(U.script("black.js") ?: "")
+        if (Prefs.blackPagesOn()) sb.append("\n;").append(U.script("black.js") ?: "")
         if (Prefs.adblock) {
             val data = AdBlock.scriptletData()
             if (data.isNotEmpty()) {
