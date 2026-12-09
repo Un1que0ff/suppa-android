@@ -401,7 +401,7 @@
         <label class="sw"><input type="checkbox" id="dark_pages"><span></span></label>
       </div>
       <div class="row" data-only-android>
-        <div class="label">Black (OLED)<small>Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Always on with the OLED theme</small></div>
+        <div class="label">Black (OLED)<small>Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Choosing the OLED theme turns it on</small></div>
         <label class="sw"><input type="checkbox" id="black_pages"><span></span></label>
       </div>
       <div class="row">
@@ -824,8 +824,6 @@ function chipList(box, items, label, onRemove) {
 }
 function renderBrowsing() {
   for (const k of ['hide_bar', 'search_suggest', 'pull_refresh', 'swipe_tabs', 'dark_pages', 'black_pages', 'force_zoom', 'clean_links', 'https_first', 'flash', 'web_only', 'show_donate']) $(k).checked = !!S[k];
-  // With the OLED theme, dark websites are always black.
-  $('black_pages').disabled = !!S.black_auto;
   renderAdblock();
   const ls = $('language');
   if (S.languages && !ls.options.length) {

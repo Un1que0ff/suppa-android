@@ -38,7 +38,7 @@ object PagesHost {
         "extensions" to U.jarr(emptyList()), "version" to U.version(), "engine" to engineVersion(),
         "scripts" to U.scriptsDir().path, "data" to U.dataDir().path,
         "hide_bar" to Prefs.hideBar, "search_suggest" to Prefs.searchSuggest, "pull_refresh" to Prefs.pullRefresh, "swipe_tabs" to Prefs.swipeTabs,
-        "dark_pages" to Prefs.darkPages, "black_pages" to Prefs.blackPagesOn(), "black_auto" to (Prefs.themeName() == "oled"), "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
+        "dark_pages" to Prefs.darkPages, "black_pages" to Prefs.blackPagesOn(), "force_zoom" to Prefs.forceZoom, "clean_links" to Prefs.cleanLinks,
         "https_first" to Prefs.httpsFirst, "cookie_mode" to Prefs.cookieMode, "flash" to Prefs.flash, "web_only" to Prefs.webOnly,
         "language" to Prefs.language, "lang" to I18n.lang(), "phone_lang" to I18n.phoneLang(), "show_donate" to Prefs.showDonate,
         "languages" to U.jarr(I18n.languages().map { U.jarr(listOf(it.first, it.second)) }),
@@ -115,7 +115,12 @@ object PagesHost {
             "home" -> Prefs.home = if (text.isEmpty()) Prefs.DEFAULT_HOME else U.normalizeInput(text, Prefs.searchBase()).ifEmpty { Prefs.DEFAULT_HOME }
             "search" -> Prefs.search = n.coerceIn(0, Prefs.SEARCH_ENGINES.size - 1)
             "dark" -> { Prefs.useDark(b); theme = true }
-            "theme" -> { Prefs.useTheme(text); theme = true }
+            "theme" -> {
+                // Choosing OLED turns Black (OLED) websites on too (it can be turned off again).
+                if (text.trim() == "oled" && Prefs.themeName() != "oled") Prefs.blackPages = true
+                Prefs.useTheme(text)
+                theme = true
+            }
             "tint" -> { Prefs.tint = if (Regex("#[0-9a-fA-F]{6}").matches(text)) text.lowercase() else "#ff0000"; theme = true }
             "tint_amount" -> { Prefs.tintAmount = Prefs.clamp(n, Prefs.TINT); theme = true }
             "tab_corners" -> { Prefs.tabCorners = if (text.length == 4 && text.all { it == '0' || it == '1' }) text else "auto"; theme = true }

@@ -65,8 +65,8 @@ object Prefs {
     /** Dark websites in pure black (OLED): scripts/black.js. */
     var blackPages = false
 
-    /** Dark websites in black: switched on, or always with the OLED theme. */
-    fun blackPagesOn() = blackPages || themeName() == "oled"
+    /** Dark websites in black (your switch; choosing the OLED theme turns it on, you can turn it off). */
+    fun blackPagesOn() = blackPages
     var forceZoom = false
     var cleanLinks = true
     var httpsFirst = true
