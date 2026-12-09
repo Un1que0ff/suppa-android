@@ -238,11 +238,15 @@ class MainActivity : Activity() {
         if (fullscreen || pages.height == 0 || !expandedLayout()) {
             pages.translationY = 0f
             pages.clipBounds = null
+            Bar.view.translationY = 0f
             return
         }
         val shown = 1f - barF
         val top = stage.paddingTop + holeTop * shown
         pages.translationY = Math.round(top - pages.top).toFloat()
+        // The top rows slide up with the page, the whole bar at once, under the status bar
+        // (not covered from the bottom up by the page). With rows at the bottom too, they stay.
+        Bar.view.translationY = if (holeBottom > 0.5f) 0f else -Math.round(holeTop * barF).toFloat()
         // Rows at the bottom: the page stops above them. Without any, it just runs off the
         // bottom of the screen (no cutting, so nothing to redraw).
         if (holeBottom > 0.5f) {

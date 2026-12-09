@@ -224,7 +224,7 @@ object AdBlock {
                 e.rules++
                 return
             }
-            val pos = doms.filter { !it.startsWith("~") && !it.endsWith(".*") }
+            val pos = doms.filter { !it.startsWith("~") }
             if (allow) {
                 if (pos.isEmpty()) e.generic.remove(sel) else pos.forEach { e.specificAllow.getOrPut(it) { HashSet() }.add(sel) }
             } else if (doms.none { !it.startsWith("~") }) {
@@ -260,7 +260,8 @@ object AdBlock {
                 name == "~third-party" || name == "1p" || name == "first-party" || name == "~3p" -> party = 0
                 name == "domain" || name == "from" -> for (d in o.substringAfter('=').split('|')) {
                     if (d.startsWith("~")) (notDomains ?: HashSet<String>().also { notDomains = it }).add(d.drop(1))
-                    else if (!d.endsWith(".*")) (domains ?: HashSet<String>().also { domains = it }).add(d)
+                    // ("google.*" = google of every country: kept, else the rule would be for every site)
+                    else (domains ?: HashSet<String>().also { domains = it }).add(d)
                 }
                 name == "important" || name == "match-case" || name == "all" -> {}
                 (name == "document" || name == "doc") && exception -> isDoc = true
@@ -394,10 +395,19 @@ object AdBlock {
         var h = host
         while (true) {
             if (h in set) return true
+            if (wildForms(h).any { it in set }) return true
             val i = h.indexOf('.')
             if (i < 0) return false
             h = h.substring(i + 1)
         }
+    }
+
+    /** "google.lt" -> "google.*"; "google.co.uk" -> "google.co.*", "google.*" (uBlock's every-country names). */
+    private fun wildForms(h: String): List<String> {
+        val p = h.split('.')
+        if (p.size < 2) return emptyList()
+        val one = p.dropLast(1).joinToString(".") + ".*"
+        return if (p.size >= 3 && p[p.size - 2].length <= 3) listOf(one, p.dropLast(2).joinToString(".") + ".*") else listOf(one)
     }
 
     private fun guessType(url: String, accept: String): String {
@@ -506,6 +516,10 @@ object AdBlock {
         while (true) {
             e.specific[h]?.let { out.addAll(it) }
             e.specificAllow[h]?.let { except.addAll(it) }
+            for (w in wildForms(h)) {
+                e.specific[w]?.let { out.addAll(it) }
+                e.specificAllow[w]?.let { except.addAll(it) }
+            }
             val i = h.indexOf('.')
             if (i < 0) break
             h = h.substring(i + 1)
