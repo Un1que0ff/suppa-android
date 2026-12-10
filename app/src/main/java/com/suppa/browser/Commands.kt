@@ -90,7 +90,13 @@ object Commands {
             "update" -> if (Updater.pending != null) Updater.installPending() else act.restart()
             "restart" -> act.restart()
             "donate" -> Tabs.newTab("https://www.buymeacoffee.com/Un1que0ff")
-            "log" -> Popup.message("Log", U.readLog().lines().takeLast(40).joinToString("\n"))
+            "log" -> Popup.dialog("Log", U.readLog().lines().takeLast(40).joinToString("\n"), listOf("OK", "Share")) { i ->
+                // The whole log to another app (to send it to the developer).
+                if (i == 1) {
+                    val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, U.readLog()).putExtra(Intent.EXTRA_SUBJECT, "AndroidCraft log")
+                    act.startActivity(Intent.createChooser(s, "Share"))
+                }
+            }
             "check_update" -> Updater.check(manual = true)
             "whats_new" -> Updater.whatsNew(U.version())
             "about" -> Popup.message(

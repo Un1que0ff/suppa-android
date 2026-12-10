@@ -146,6 +146,9 @@ object Gestures {
         val fx = e.rawX - downRawX
         if (abs(fy) < U.dp(24f) || abs(fy) < 1.5f * abs(fx)) return
         val canScroll = v.canScrollVertically(1) || v.canScrollVertically(-1)
+        // A long swipe that moved nothing: what the page is made of goes to the log (once per
+        // page), to find out why a site can't be scrolled.
+        if (abs(fy) > U.dp(80f) && scrollSum == 0) scrollReport(v, e.x, e.y)
         if (fy < 0) {
             // The page scrolled down, or it can't scroll at all (the bar is the only thing to move).
             // The page scrolled down, it is at its end, or it can't scroll at all.
@@ -172,6 +175,22 @@ object Gestures {
     }
 
     fun isTouching() = touching
+
+    private var reportedUrl = ""
+
+    private fun scrollReport(v: WebView, x: Float, y: Float) {
+        val url = v.url ?: return
+        if (url == reportedUrl || !url.startsWith("http")) return
+        reportedUrl = url
+        @Suppress("DEPRECATION") val f = v.scale.takeIf { it > 0f } ?: U.density()
+        val js = """(function(x,y){try{var o=[],d=document,se=d.scrollingElement||d.documentElement,cs=function(e){return getComputedStyle(e)};
+o.push('vp '+innerWidth+'x'+innerHeight+' vv '+(window.visualViewport?Math.round(visualViewport.height):'-')+' doc '+se.scrollHeight+' top '+se.scrollTop+' frames '+d.querySelectorAll('iframe,frame').length);
+var m=d.querySelector('meta[name=viewport]');o.push('meta '+(m?m.content:'-'));
+['documentElement','body'].forEach(function(k){var e=d[k];if(e){var c=cs(e);o.push(k+' h '+e.clientHeight+'/'+e.scrollHeight+' ov '+c.overflowY+' pos '+c.position+' ta '+c.touchAction+' ob '+c.overscrollBehaviorY);}});
+var el=d.elementFromPoint(x,y),n=0;while(el&&n<14){var c=cs(el);if(el.scrollHeight>el.clientHeight+2||c.overflowY!=='visible'||c.position==='fixed'||c.touchAction!=='auto'){o.push((el.tagName+'.'+String(el.className||'').slice(0,30))+' h '+el.clientHeight+'/'+el.scrollHeight+' st '+el.scrollTop+' ov '+c.overflowY+' pos '+c.position+' ta '+c.touchAction+' pe '+c.pointerEvents);}el=el.parentElement;n++;}
+return o.join(' | ');}catch(e){return 'err '+e;}})(${(x / f).toInt()},${(y / f).toInt()})"""
+        v.evaluateJavascript(js) { r -> U.log("scroll check ${U.siteOf(url)}: ${r?.trim('"')?.take(1500)}") }
+    }
 
     /** A page finished loading: a spinning indicator goes away. */
     fun loaded() {
