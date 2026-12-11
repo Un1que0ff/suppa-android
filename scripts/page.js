@@ -9,7 +9,7 @@
 //                                        <- {t:'af_fill', kind, data}  the entry you chose
 //   -> {t:'af_submit', kind, data}       a form with an address or card was sent (offer to save)
 //   <- {t:'blob', url, token, name}      -> {t:'blob_data', token, data, name}  download of a blob: link
-//   -> {t:'own_touch'}                   this touch is the page's own (no pull to reload)
+//   -> {t:'own_touch', pull}             this touch is the page's own (pull: only no pull to reload)
 //   -> {t:'media', playing}              sound starts / stops (pages keep running in the background while it plays)
 //   -> {t:'notif_q'} / {t:'notif_ask'}   <- {t:'notif_perm', p}  site notifications: the answer for this site / ask
 //   -> {t:'notif_show', id, title, body, tag, icon}  <- {t:'notif_click', id}   -> {t:'notif_close', id, tag}
@@ -336,7 +336,9 @@
     };
     window.addEventListener('touchstart', function (e) {
       vetoed = false;
-      if (e.touches.length > 1 || scrolledUp(e.target) || noPull()) { vetoed = true; send({ t: 'own_touch' }); }
+      if (e.touches.length > 1 || scrolledUp(e.target)) { vetoed = true; send({ t: 'own_touch' }); }
+      // overscroll-behavior: no pull to reload, but the address bar still follows the finger.
+      else if (noPull()) send({ t: 'own_touch', pull: true });
     }, { capture: true, passive: true });
     // After the page's own handlers (this one is added first, on window, bubbling: it runs last).
     window.addEventListener('touchmove', function (e) {

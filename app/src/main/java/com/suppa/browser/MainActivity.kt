@@ -304,10 +304,10 @@ class MainActivity : Activity() {
         if (barAnim?.isRunning == true) { barAnim?.cancel(); barGen++; barTarget = barF }
     }
 
-    /** The finger let go with the bar part way: it finishes the way it was going. */
-    fun settleBar(up: Boolean) {
+    /** The finger let go with the bar part way: more than half hidden, it hides; else it comes back. */
+    fun settleBar() {
         if (barF <= 0f || barF >= 1f) return
-        animateBar(if (up && canHideBar()) 1f else 0f, force = true)
+        animateBar(if (barF >= 0.5f && canHideBar()) 1f else 0f, force = true)
     }
 
     fun barPartway() = barF > 0f && barF < 1f

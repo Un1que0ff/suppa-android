@@ -145,7 +145,7 @@ document.addEventListener('DOMContentLoaded',fix);window.addEventListener('load'
                 "pw_submit" -> if (Prefs.savePasswords && !tab.incognito && originStr.startsWith("http")) {
                     Passwords.offerSave(originStr, view.url ?: originStr, m.optString("user"), m.optString("pass"))
                 }
-                "own_touch" -> if (isMain) Gestures.veto()
+                "own_touch" -> if (isMain) Gestures.veto(m.optBoolean("pull"))
                 // YouTube's Skip button ignores taps made by scripts: AndroidCraft taps it like a finger.
                 "yt_skip" -> if (isMain && Prefs.adblock && Prefs.ytSkip && (host == "youtube.com" || host.endsWith(".youtube.com"))) tap(view, m.optDouble("x"), m.optDouble("y"))
                 "web_only" -> if (isMain && host.contains("google.")) {

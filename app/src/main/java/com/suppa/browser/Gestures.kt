@@ -52,6 +52,8 @@ object Gestures {
     private var pull = 0f
     /** The page said this touch is its own (an inner list scrolled, a map, a game...). */
     private var vetoAt = 0L
+    /** The page has no pull to reload (overscroll-behavior), but the bar still follows. */
+    private var pullVetoAt = 0L
     private var touching = false
     private var lastTouch = 0L
     private var scrollSum = 0
@@ -64,8 +66,6 @@ object Gestures {
     private var dragging = false
     private var decided = false
     private var lastRawY = 0f
-    /** The last way the finger moved: true = up (hiding). */
-    private var lastUp = false
     lateinit var indicator: PullIndicator
     /** AndroidCraft itself scrolls the page (keeping the text still while the bar moves). */
     @JvmStatic var selfScroll = false
@@ -83,8 +83,8 @@ object Gestures {
     }
 
     /** page.js: the page handles this touch itself (its own scrolling, preventDefault...). */
-    fun veto() {
-        vetoAt = System.currentTimeMillis()
+    fun veto(pullOnly: Boolean = false) {
+        if (pullOnly) pullVetoAt = System.currentTimeMillis() else vetoAt = System.currentTimeMillis()
         if (pulling) cancelPull()
     }
 
@@ -135,12 +135,11 @@ object Gestures {
                     else {
                         val d = e.rawY - lastRawY
                         lastRawY = e.rawY
-                        if (d != 0f) lastUp = d < 0
                         moved = act.dragBar(d)
                     }
                 }
                 if (!pulling) {
-                    if (atTop && Prefs.pullRefresh && act.barShown() && !act.barPartway() && e.pointerCount == 1 && vetoAt < downAt && dy > slop() && dy > 2 * abs(dx) &&
+                    if (atTop && Prefs.pullRefresh && act.barShown() && !act.barPartway() && e.pointerCount == 1 && vetoAt < downAt && pullVetoAt < downAt && dy > slop() && dy > 2 * abs(dx) &&
                         System.currentTimeMillis() - downAt < 600 && !v.canScrollVertically(-1) && !MainActivity.act.isFullscreen()
                     ) {
                         pulling = true
@@ -155,7 +154,7 @@ object Gestures {
             }
             MotionEvent.ACTION_UP -> {
                 touching = false
-                if (MainActivity.act.barPartway()) MainActivity.act.settleBar(lastUp)
+                if (MainActivity.act.barPartway()) MainActivity.act.settleBar()
                 else if (!pulling && !dragging) barAfterSwipe(v, e)
                 dragging = false
                 if (pulling) {
@@ -171,7 +170,7 @@ object Gestures {
             MotionEvent.ACTION_CANCEL -> {
                 touching = false
                 dragging = false
-                MainActivity.act.settleBar(lastUp)
+                MainActivity.act.settleBar()
                 if (pulling) cancelPull()
             }
         }
