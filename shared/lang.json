@@ -7,6 +7,7 @@
   "zh": "中文"
  },
  "ru": {
+  "Close duplicate tabs": "Закрыть одинаковые вкладки",
   "Black (OLED)": "Чёрный (OLED)",
   "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Choosing the OLED theme turns it on": "Тёмные сайты чисто чёрными, а не тёмно-серыми (чёрные пиксели на OLED-экранах выключены). Включается при выборе темы OLED",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Ответы о камере, микрофоне, местоположении и уведомлениях, которые помнит AndroidCraft. × = спросить снова",
@@ -809,6 +810,7 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Пока вы вводите адрес, поисковик предлагает запросы (он получает то, что вы вводите; никогда во вкладках инкогнито)"
  },
  "de": {
+  "Close duplicate tabs": "Doppelte Tabs schließen",
   "Black (OLED)": "Schwarz (OLED)",
   "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Choosing the OLED theme turns it on": "Dunkle Websites in reinem Schwarz statt Dunkelgrau (schwarze Pixel sind auf OLED-Bildschirmen aus). Wird mit dem OLED-Design eingeschaltet",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Antworten zu Kamera, Mikrofon, Standort und Benachrichtigungen, die AndroidCraft sich merkt. × = erneut fragen",
@@ -1611,6 +1613,7 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Während Sie eine Adresse eingeben, schlägt Ihre Suchmaschine Suchen vor (sie erhält, was Sie eingeben; nie in Inkognito-Tabs)"
  },
  "es": {
+  "Close duplicate tabs": "Cerrar pestañas duplicadas",
   "Black (OLED)": "Negro (OLED)",
   "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Choosing the OLED theme turns it on": "Sitios oscuros en negro puro en lugar de gris oscuro (los píxeles negros se apagan en pantallas OLED). Se activa al elegir el tema OLED",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "Respuestas sobre cámara, micrófono, ubicación y notificaciones que AndroidCraft recuerda. × = volver a preguntar",
@@ -2413,6 +2416,7 @@
   "While you type an address, your search engine suggests searches (it gets what you type; never in incognito tabs)": "Mientras escribes una dirección, tu buscador sugiere búsquedas (recibe lo que escribes; nunca en pestañas de incógnito)"
  },
  "zh": {
+  "Close duplicate tabs": "关闭重复的标签页",
   "Black (OLED)": "纯黑 (OLED)",
   "Dark websites in pure black instead of dark grey (black pixels are off on OLED screens). Choosing the OLED theme turns it on": "深色网站使用纯黑而不是深灰（OLED 屏幕上黑色像素不发光）。选择 OLED 主题时会开启",
   "Camera, microphone, location and notification answers AndroidCraft remembers. × = ask again": "AndroidCraft 记住的摄像头、麦克风、位置和通知的回答。× = 重新询问",

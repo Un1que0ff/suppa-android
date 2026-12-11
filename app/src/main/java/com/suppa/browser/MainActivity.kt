@@ -312,6 +312,9 @@ class MainActivity : Activity() {
 
     fun barPartway() = barF > 0f && barF < 1f
 
+    /** The bar is all the way hidden ([hiding]) or all the way shown. */
+    fun barAtEnd(hiding: Boolean) = if (hiding) barF >= 1f else barF <= 0f
+
     /** The bar can move with your finger: it has rows at the top and the page slides under them. */
     fun barFollows() = holeTop >= 1f && expandedLayout() && !fullscreen
 

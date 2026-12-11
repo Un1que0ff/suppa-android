@@ -24,6 +24,7 @@ object Menus {
         val web = t?.url?.startsWith("http") == true
         val upd = Updater.pending?.let { "Update to AndroidCraft ${it.tag}  ●" } ?: if (Bar.updateAvailable) "Update  ●  changes ready" else "Update (restart and reload scripts)"
         val saved = web && Saved.contains(t?.url ?: "")
+        val dups = Tabs.duplicates().size
         // Grouped like BrowserCraft's ≡ menu: tabs, your stuff, this page,
         // ad blocker, look, settings, help. The page's buttons are a row on top.
         val items = mutableListOf(
@@ -40,6 +41,7 @@ object Menus {
             Item(4, "New incognito tab").glyph("incognito"),
             Item(5, "Reopen closed tab").glyph("reopen").enabled(Tabs.hasClosed()),
             Item(6, "Tabs (${Tabs.tabs.size})").glyph("grid"),
+            Item(69, "Close duplicate tabs").glyph("grid").key(if (dups > 0) "$dups" else "").enabled(dups > 0),
             Item.sep(),
             Item(7, "Bookmarks").glyph("bookmark"),
             Item(8, "History").glyph("history"),
@@ -159,6 +161,7 @@ object Menus {
                 34 -> Commands.run("devtools")
                 35 -> Commands.run("reader")
                 66 -> Commands.run("translate_page")
+                69 -> Tabs.closeDuplicates()
                 68 -> {
                     Prefs.blackPages = !Prefs.blackPages
                     Prefs.save()

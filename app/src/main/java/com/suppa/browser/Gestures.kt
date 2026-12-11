@@ -23,21 +23,34 @@ import kotlin.math.min
 @SuppressLint("ViewConstructor")
 class PageView(ctx: Context) : WebView(ctx) {
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        // The bar moved with your finger: the page slid along under it, so that much of the
-        // move is taken out of the touch (the page doesn't also scroll by it).
-        val moved = Gestures.onTouch(this, e)
+        val out = Gestures.onTouch(this, e)
         // A tap after the address bar or a menu had the focus: the page takes it
         // first, so its drop-down lists (<select>) and text fields open on the first tap.
         if (e.actionMasked == MotionEvent.ACTION_DOWN && !hasFocus()) requestFocus()
-        if (moved == 0f || e.pointerCount != 1) return super.dispatchTouchEvent(e)
-        // Only the finger's latest place, moved back by what the bar took: the in-between places
-        // Android groups into one event would each be off by a different amount, and the page
-        // would see the finger shake (it scrolls back and forth a little, the text jitters).
+        when (out) {
+            Gestures.Out.PASS -> return super.dispatchTouchEvent(e)
+            Gestures.Out.SWALLOW -> return true
+            else -> {}
+        }
+        // The bar takes the swipe: the page's touch is called off (no scroll, tap or long press).
+        if (out == Gestures.Out.CANCEL || out == Gestures.Out.CANCEL_REDOWN) send(e, MotionEvent.ACTION_CANCEL, e.y)
+        // The bar is all the way: the page gets a new touch where the finger is now, started just
+        // past its slop the way the finger goes, so it scrolls on at once (no pause, no jump).
+        if (out == Gestures.Out.REDOWN || out == Gestures.Out.CANCEL_REDOWN) {
+            val y = e.y - Gestures.outMoved
+            val slop = ViewConfiguration.get(context).scaledTouchSlop + 1f
+            send(e, MotionEvent.ACTION_DOWN, if (Gestures.outUp) y + slop else y - slop)
+            send(e, MotionEvent.ACTION_MOVE, y)
+        }
+        return true
+    }
+
+    private fun send(e: MotionEvent, action: Int, y: Float) {
         val pp = arrayOf(MotionEvent.PointerProperties().also { e.getPointerProperties(0, it) })
-        val pc = arrayOf(MotionEvent.PointerCoords().also { e.getPointerCoords(0, it); it.y -= moved })
-        val m = MotionEvent.obtain(e.downTime, e.eventTime, e.action, 1, pp, pc, e.metaState, e.buttonState,
+        val pc = arrayOf(MotionEvent.PointerCoords().also { e.getPointerCoords(0, it); it.y = y })
+        val m = MotionEvent.obtain(e.downTime, e.eventTime, action, 1, pp, pc, e.metaState, e.buttonState,
             e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags)
-        try { return super.dispatchTouchEvent(m) } finally { m.recycle() }
+        try { super.dispatchTouchEvent(m) } finally { m.recycle() }
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -95,10 +108,20 @@ object Gestures {
         if (pulling) cancelPull()
     }
 
-    /** Returns how far the page moved with the bar for this touch (see [MainActivity.dragBar]). */
-    fun onTouch(v: WebView, e: MotionEvent): Float {
-        if (Tabs.activeView() !== v) return 0f
-        var moved = 0f
+    /** What the page gets of a touch while the bar follows the finger. */
+    enum class Out { PASS, SWALLOW, CANCEL, REDOWN, CANCEL_REDOWN }
+    /** For REDOWN: how far the page moved with the bar in this event, and which way the finger goes. */
+    var outMoved = 0f
+        private set
+    var outUp = false
+        private set
+    /** The bar has the swipe: the page's touch was called off and it gets nothing until the bar is all the way. */
+    private var held = false
+
+    /** Moves the bar with the finger and says what the page gets of this touch. */
+    fun onTouch(v: WebView, e: MotionEvent): Out {
+        if (Tabs.activeView() !== v) return Out.PASS
+        var out = Out.PASS
         lastTouch = System.currentTimeMillis()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -116,10 +139,14 @@ object Gestures {
                 scrollSum = 0
                 dragging = false
                 decided = false
+                held = false
                 lastRawY = e.rawY
                 MainActivity.act.holdBar()
             }
-            MotionEvent.ACTION_POINTER_DOWN -> { multi = true; dragging = false; decided = true; if (pulling) cancelPull() else atTop = false }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                multi = true; dragging = false; decided = true; if (pulling) cancelPull() else atTop = false
+                if (held) out = Out.SWALLOW
+            }
             MotionEvent.ACTION_MOVE -> {
                 val dy = e.y - downY
                 val dx = e.x - downX
@@ -127,24 +154,36 @@ object Gestures {
                 if (!decided && !pulling) {
                     val ry = e.rawY - downRawY
                     val rx = e.rawX - downRawX
-                    // Past the page's own slop first: what moved so far goes to the page, so it
-                    // knows this is a scroll and never takes it for a tap on a link.
-                    if (abs(ry) > 1.5f * slop() || abs(rx) > 1.5f * slop()) {
+                    // Past the slop (the same as the page's): from here it is a swipe, not a tap.
+                    if (abs(ry) > slop() || abs(rx) > slop()) {
                         decided = true
                         // Up or down, not a long press (selecting text), not a touch the page keeps.
                         dragging = act.barFollows() && e.pointerCount == 1 && abs(ry) > abs(rx) && vetoAt < downAt &&
                             System.currentTimeMillis() - downAt < ViewConfiguration.getLongPressTimeout()
-                        lastRawY = e.rawY
-                    }
-                } else if (dragging) {
-                    // The page said it is its own after all: the bar stops following.
-                    if (vetoAt >= downAt) dragging = false
-                    else {
-                        val d = e.rawY - lastRawY
-                        lastRawY = e.rawY
-                        moved = act.dragBar(d)
+                        // The whole move so far: the page hasn't scrolled yet, the bar takes it all.
+                        lastRawY = downRawY
                     }
                 }
+                if (dragging) {
+                    if (vetoAt >= downAt) {
+                        // The page said it is its own after all: the bar stops, the page gets the finger back.
+                        dragging = false
+                        if (held) { held = false; outMoved = 0f; out = Out.REDOWN }
+                    } else {
+                        val d = e.rawY - lastRawY
+                        lastRawY = e.rawY
+                        val m = act.dragBar(d)
+                        var cancel = false
+                        if (m != 0f && !held) { held = true; cancel = true }
+                        if (held && d != 0f && (m == 0f || act.barAtEnd(d < 0))) {
+                            held = false
+                            outMoved = m
+                            outUp = d < 0
+                            out = if (cancel) Out.CANCEL_REDOWN else Out.REDOWN
+                        } else if (cancel) out = Out.CANCEL
+                        else if (held) out = Out.SWALLOW
+                    }
+                } else if (held) out = Out.SWALLOW
                 if (!pulling) {
                     if (atTop && Prefs.pullRefresh && act.barShown() && !act.barPartway() && e.pointerCount == 1 && vetoAt < downAt && pullVetoAt < downAt && dy > slop() && dy > 2 * abs(dx) &&
                         System.currentTimeMillis() - downAt < 600 && !v.canScrollVertically(-1) && !MainActivity.act.isFullscreen()
@@ -153,14 +192,15 @@ object Gestures {
                         pullFrom = e.y
                     }
                 } else {
-                    if (v.canScrollVertically(-1)) { cancelPull(); return moved }
+                    if (v.canScrollVertically(-1)) { cancelPull(); return out }
                     pull = e.y - pullFrom
-                    if (pull < 0) { cancelPull(); atTop = false; return moved }
+                    if (pull < 0) { cancelPull(); atTop = false; return out }
                     indicator.drag(pull)
                 }
             }
             MotionEvent.ACTION_UP -> {
                 touching = false
+                if (held) { held = false; out = Out.SWALLOW }
                 if (dragging || MainActivity.act.barPartway()) dragEndAt = System.currentTimeMillis()
                 if (MainActivity.act.barPartway()) MainActivity.act.settleBar()
                 else if (!pulling && !dragging) barAfterSwipe(v, e)
@@ -177,12 +217,13 @@ object Gestures {
             }
             MotionEvent.ACTION_CANCEL -> {
                 touching = false
+                if (held) { held = false; out = Out.SWALLOW }
                 dragging = false
                 MainActivity.act.settleBar()
                 if (pulling) cancelPull()
             }
         }
-        return moved
+        return out
     }
 
     private fun cancelPull() {

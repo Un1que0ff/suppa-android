@@ -149,6 +149,27 @@ object Tabs {
         }.maxByOrNull { tabs[it].lastActive } ?: -1
     }
 
+    /** Tabs that show the same page as another (or a second empty start page), of the same kind: all but one. */
+    fun duplicates(): List<Int> {
+        val keep = HashMap<String, Int>()
+        val extra = ArrayList<Int>()
+        // The one kept: the tab you're on, else the one used last.
+        val order = tabs.indices.sortedWith(compareByDescending<Int> { it == active }.thenByDescending { tabs[it].lastActive })
+        for (i in order) {
+            val t = tabs[i]
+            val key = (if (t.incognito) "i " else "n ") + (if (isStartPage(t.url)) "start" else pageKey(t.url))
+            if (keep.containsKey(key)) extra.add(i) else keep[key] = i
+        }
+        return extra.sortedDescending()
+    }
+
+    /** Closes the duplicates (they go to Recently closed, like any closed tab). */
+    fun closeDuplicates(): Int {
+        val extra = duplicates()
+        for (i in extra) closeTab(i)
+        return extra.size
+    }
+
     /** Opens a tab, unless one with the same page (or an empty start page) is open already: that one comes up. */
     fun openOrSwitch(url: String?, activate: Boolean = true, incognito: Boolean = false, at: Int = -1, opener: Tab? = null): Tab {
         val i = findOpen(url, incognito)
