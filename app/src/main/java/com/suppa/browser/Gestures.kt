@@ -26,13 +26,18 @@ class PageView(ctx: Context) : WebView(ctx) {
         // The bar moved with your finger: the page slid along under it, so that much of the
         // move is taken out of the touch (the page doesn't also scroll by it).
         val moved = Gestures.onTouch(this, e)
-        if (moved != 0f) e.offsetLocation(0f, -moved)
         // A tap after the address bar or a menu had the focus: the page takes it
         // first, so its drop-down lists (<select>) and text fields open on the first tap.
         if (e.actionMasked == MotionEvent.ACTION_DOWN && !hasFocus()) requestFocus()
-        val r = super.dispatchTouchEvent(e)
-        if (moved != 0f) e.offsetLocation(0f, moved)
-        return r
+        if (moved == 0f || e.pointerCount != 1) return super.dispatchTouchEvent(e)
+        // Only the finger's latest place, moved back by what the bar took: the in-between places
+        // Android groups into one event would each be off by a different amount, and the page
+        // would see the finger shake (it scrolls back and forth a little, the text jitters).
+        val pp = arrayOf(MotionEvent.PointerProperties().also { e.getPointerProperties(0, it) })
+        val pc = arrayOf(MotionEvent.PointerCoords().also { e.getPointerCoords(0, it); it.y -= moved })
+        val m = MotionEvent.obtain(e.downTime, e.eventTime, e.action, 1, pp, pc, e.metaState, e.buttonState,
+            e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags)
+        try { return super.dispatchTouchEvent(m) } finally { m.recycle() }
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -65,6 +70,8 @@ object Gestures {
     /** This touch moves the bar (decided once it starts moving: up or down, one finger, the page's). */
     private var dragging = false
     private var decided = false
+    /** When a touch the bar followed ended. */
+    private var dragEndAt = 0L
     private var lastRawY = 0f
     lateinit var indicator: PullIndicator
     /** AndroidCraft itself scrolls the page (keeping the text still while the bar moves). */
@@ -154,6 +161,7 @@ object Gestures {
             }
             MotionEvent.ACTION_UP -> {
                 touching = false
+                if (dragging || MainActivity.act.barPartway()) dragEndAt = System.currentTimeMillis()
                 if (MainActivity.act.barPartway()) MainActivity.act.settleBar()
                 else if (!pulling && !dragging) barAfterSwipe(v, e)
                 dragging = false
@@ -210,7 +218,9 @@ object Gestures {
         lastScrollAt = android.os.SystemClock.uptimeMillis()
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
-        if (y <= 0) { if (!act.barShown()) U.log("bar: show (top y=$y dy=$dy)"); act.showBar(true, force = true); return }
+        // At the top of the page (scrolled up to it, not just after the bar followed your finger:
+        // the page can rest at its top with the bar hidden): the bar comes back.
+        if (y <= 0 && dy < 0 && System.currentTimeMillis() - dragEndAt > 1000) { if (!act.barShown()) U.log("bar: show (top y=$y dy=$dy)"); act.showBar(true, force = true); return }
         // Only your fling, not the page moving by itself.
         if (System.currentTimeMillis() - lastTouch > 2500) return
         if ((dy > 0) != (flingSum > 0)) flingSum = 0
