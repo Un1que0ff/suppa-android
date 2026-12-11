@@ -115,7 +115,49 @@ object Tabs {
         return t
     }
 
-    fun newIncognito(url: String? = null) = newTab(url ?: Prefs.home, true, incognito = true)
+    fun newIncognito(url: String? = null) = openOrSwitch(url, true, incognito = true)
+
+    /** A link without what doesn't change the page: the #part, a / at the end, capitals in the host. */
+    private fun pageKey(url: String): String = try {
+        val u = Uri.parse(url.trim())
+        val host = u.host?.lowercase()
+        if (host == null) url.trim().substringBefore('#')
+        else (u.scheme ?: "").lowercase() + "://" + host + (if (u.port >= 0) ":${u.port}" else "") +
+            (u.encodedPath ?: "").trimEnd('/') + (u.encodedQuery?.let { "?$it" } ?: "")
+    } catch (_: Exception) { url }
+
+    /** An empty start page: AndroidCraft's new tab, the home page, or Google's own start page (no search). */
+    fun isStartPage(url: String): Boolean {
+        if (NewTab.isNewTab(url) || pageKey(url) == pageKey(Prefs.home)) return true
+        return try {
+            val u = Uri.parse(url)
+            val host = u.host?.lowercase() ?: return false
+            Regex("^(www\\.)?google\\.[a-z.]+$").matches(host) && (u.path ?: "").trimEnd('/') in listOf("", "/webhp") &&
+                u.getQueryParameter("q").isNullOrEmpty()
+        } catch (_: Exception) { false }
+    }
+
+    /** The open tab with this page (null: an empty start page), the same kind (incognito or not), or -1. */
+    fun findOpen(url: String?, incognito: Boolean): Int {
+        val start = url == null || isStartPage(url)
+        val key = if (start) "" else pageKey(url!!)
+        val i = activeTab()?.let { t -> if (t.incognito == incognito && (if (start) isStartPage(t.url) else pageKey(t.url) == key)) active else -1 } ?: -1
+        if (i >= 0) return i
+        return tabs.indices.filter { j ->
+            val t = tabs[j]
+            t.incognito == incognito && (if (start) isStartPage(t.url) else pageKey(t.url) == key)
+        }.maxByOrNull { tabs[it].lastActive } ?: -1
+    }
+
+    /** Opens a tab, unless one with the same page (or an empty start page) is open already: that one comes up. */
+    fun openOrSwitch(url: String?, activate: Boolean = true, incognito: Boolean = false, at: Int = -1, opener: Tab? = null): Tab {
+        val i = findOpen(url, incognito)
+        if (i >= 0) {
+            if (activate && i != active) activate(i)
+            return tabs[i]
+        }
+        return newTab(url, activate, incognito, at, opener)
+    }
 
     fun activate(i: Int) {
         if (i !in tabs.indices) return
@@ -274,8 +316,8 @@ object Tabs {
 
     fun openUrl(url: String, how: String) {
         when (how) {
-            "new" -> newTab(url, true, activeTab()?.incognito ?: false, active + 1, activeTab())
-            "bg" -> newTab(url, false, activeTab()?.incognito ?: false, active + 1, activeTab())
+            "new" -> openOrSwitch(url, true, activeTab()?.incognito ?: false, active + 1, activeTab())
+            "bg" -> openOrSwitch(url, false, activeTab()?.incognito ?: false, active + 1, activeTab())
             "inc" -> newIncognito(url)
             else -> navigateActive(url)
         }

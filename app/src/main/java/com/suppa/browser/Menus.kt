@@ -495,8 +495,8 @@ object Menus {
         }
         Popup.show("page", items, x, y, right = x > stageW() / 2) { id ->
             when (id?.toInt()) {
-                1 -> Tabs.newTab(link, true, t.incognito, Tabs.indexOf(t) + 1, t)
-                2 -> Tabs.newTab(link, false, t.incognito, Tabs.indexOf(t) + 1, t)
+                1 -> Tabs.openOrSwitch(link, true, t.incognito, Tabs.indexOf(t) + 1, t)
+                2 -> Tabs.openOrSwitch(link, false, t.incognito, Tabs.indexOf(t) + 1, t)
                 3 -> Tabs.newIncognito(link)
                 4 -> copy(link ?: "")
                 5 -> MainActivity.act.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Share"))

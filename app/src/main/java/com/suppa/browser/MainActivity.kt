@@ -489,6 +489,9 @@ class MainActivity : Activity() {
         showBar(false)
         // Opened from another app (not shared or searched here): Back returns to that app.
         val fromApp = i.action == Intent.ACTION_VIEW && i.getStringExtra("com.android.browser.application_id") != packageName
+        // Already open: that tab comes up (Back then works as it did in it).
+        val open = Tabs.findOpen(url, false)
+        if (open >= 0) { Tabs.activate(open); i.action = null; return true }
         val t = Tabs.newTab(url, true, false)
         t.fromApp = fromApp
         i.action = null

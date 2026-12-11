@@ -170,7 +170,7 @@ object Switcher {
             }
             "close" -> Tabs.closeTab(n("index"))
             "new" -> {
-                Tabs.newTab(null, true, v.optBoolean("inc"))
+                Tabs.openOrSwitch(null, true, v.optBoolean("inc"))
                 close()
                 U.later(150) { Bar.post(U.obj("type" to "focus_address")) }
             }
@@ -194,7 +194,7 @@ object Switcher {
             "open_url" -> {
                 val url = v.optString("url")
                 if (url.startsWith("http")) {
-                    if (v.optBoolean("inc")) Tabs.newIncognito(url) else Tabs.newTab(url, true, false, Tabs.tabs.size)
+                    if (v.optBoolean("inc")) Tabs.newIncognito(url) else Tabs.openOrSwitch(url, true, false, Tabs.tabs.size)
                     close()
                 }
             }

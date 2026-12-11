@@ -44,7 +44,7 @@ object Commands {
         val t = Tabs.activeTab()
         val v = t?.view
         when (name) {
-            "new_tab" -> { Tabs.newTab(null, true, t?.incognito ?: false); Switcher.close(); focusAddressSoon() }
+            "new_tab" -> { Tabs.openOrSwitch(null, true, t?.incognito ?: false); Switcher.close(); focusAddressSoon() }
             "incognito" -> { Tabs.newIncognito(); Switcher.close(); focusAddressSoon() }
             "close_tab" -> Tabs.closeTab(Tabs.active)
             "reopen" -> Tabs.reopenClosed()
