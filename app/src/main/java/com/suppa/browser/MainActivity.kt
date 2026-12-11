@@ -203,10 +203,10 @@ class MainActivity : Activity() {
     }
 
     // ---- the address bar that hides while you scroll -------------------------------------
-    // Nothing moves while your finger is on the page (moving the page under a finger
-    // makes it scroll back and forth). When you lift it: swiped up, the bar slides away;
-    // swiped down, it comes back (a fling decides the same way). The page keeps one size
-    // the whole time: laid out over the whole stage, slid down below the bar while it shows.
+    // The bar follows your finger: scrolling down, the bar and the page move up together
+    // until the bar is gone, then the page scrolls; scrolling up brings it back the same way.
+    // Let go part way and it finishes. The page keeps one size the whole time: laid out over
+    // the whole stage, slid down below the bar while it shows.
 
     /** How far the bar is hidden: 0 = shown, 1 = hidden. */
     private var barF = 0f
@@ -260,19 +260,7 @@ class MainActivity : Activity() {
     /** Which animation is running (a cancelled one's late frames are dropped). */
     private var barGen = 0
 
-    /** How far the page is slid down when the bar is [f] hidden. */
-    private fun slideFor(f: Float): Int = Math.round(stage.paddingTop + holeTop * (1f - f) - pages.top)
-
-    /** Scrolls the page by as much as it is slid, so the text stays where it is on screen. */
-    private fun keepText(from: Int, to: Int) {
-        val d = to - from
-        if (d == 0) return
-        val v = Tabs.activeView() ?: return
-        Gestures.selfScroll = true
-        try { v.scrollBy(0, d) } finally { Gestures.selfScroll = false }
-    }
-
-    private fun animateBar(to: Float, force: Boolean = false, keep: Boolean = false) {
+    private fun animateBar(to: Float, force: Boolean = false) {
         // Already on its way there: let it finish.
         if (barTarget == to && (barAnim?.isRunning == true || Math.abs(barF - to) < 0.001f)) return
         // Just moved the other way: it stays a moment (never back and forth).
@@ -281,67 +269,65 @@ class MainActivity : Activity() {
         barHidden = to == 1f
         barMovedAt = System.currentTimeMillis()
         barAnim?.cancel()
+        // The bar and the page slide together: one movement, the page never scrolls (no shaking).
         barAnim = android.animation.ValueAnimator.ofFloat(barF, to).apply {
-            // Moved by a swipe (the page scrolls along): slower and even, so the scroll, which
-            // shows up a fraction of a frame early or late, is never more than a pixel or two off.
-            duration = (Math.abs(barF - to) * (if (keep) 300 else 200)).toLong().coerceAtLeast(60)
-            interpolator = if (keep) android.view.animation.LinearInterpolator() else android.view.animation.DecelerateInterpolator(1.5f)
+            duration = (Math.abs(barF - to) * 250).toLong().coerceAtLeast(60)
+            interpolator = android.view.animation.DecelerateInterpolator(1.5f)
             val gen = ++barGen
-            var keptF = barF
-            addUpdateListener {
-                val f = it.animatedValue as Float
-                if (!keep) { barF = f; applyBar(); return@addUpdateListener }
-                // Moved by a swipe: the page scrolls by as much as it slides, so only the bar
-                // moves and the text stays still (no jump). Not at the top or for a new page.
-                // A scroll shows on screen one frame after it is asked for, so the page slides
-                // one frame later: both land on the same frame (else the text shakes).
-                keepText(slideFor(keptF), slideFor(f))
-                keptF = f
-                pages.postOnAnimation { if (gen == barGen) { barF = f; applyBar() } }
-            }
+            addUpdateListener { if (gen == barGen) { barF = it.animatedValue as Float; applyBar() } }
             start()
         }
     }
 
-    /** Hides the bar (swiped up, or asked for). */
-    fun hideBar(retry: Boolean = false) {
-        if (!retry) hideWaitFrom = android.os.SystemClock.uptimeMillis()
+    /**
+     * Your finger moved [dy] px on screen (+ = down) while scrolling: the bar and the page
+     * move with it first (up to hide, down to show), like Chrome. Returns how far the page
+     * moved, so that much of the move is taken from the page (it doesn't scroll as well).
+     */
+    fun dragBar(dy: Float): Float {
+        if (dy == 0f || holeTop < 1f || !expandedLayout() || fullscreen) return 0f
+        if (dy < 0 && !canHideBar()) return 0f
+        val f = (barF - dy / holeTop).coerceIn(0f, 1f)
+        if (f == barF) return 0f
+        barAnim?.cancel(); barGen++
+        val before = pages.translationY
+        barF = f
+        barTarget = f
+        barHidden = f >= 1f
+        barMovedAt = System.currentTimeMillis()
+        applyBar()
+        return pages.translationY - before
+    }
+
+    /** A finger is down: a slide still running stops where it is (the finger takes over). */
+    fun holdBar() {
+        if (barAnim?.isRunning == true) { barAnim?.cancel(); barGen++; barTarget = barF }
+    }
+
+    /** The finger let go with the bar part way: it finishes the way it was going. */
+    fun settleBar(up: Boolean) {
+        if (barF <= 0f || barF >= 1f) return
+        animateBar(if (up && canHideBar()) 1f else 0f, force = true)
+    }
+
+    fun barPartway() = barF > 0f && barF < 1f
+
+    /** The bar can move with your finger: it has rows at the top and the page slides under them. */
+    fun barFollows() = holeTop >= 1f && expandedLayout() && !fullscreen
+
+    /** Hides the bar (a fling, or asked for). */
+    fun hideBar() {
         if (!canHideBar()) {
             if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: can't hide (setting=${Prefs.hideBar} full=$fullscreen typing=$typing kb=$keyboardUp find=${Find.isOpen()} tabs=${Switcher.isOpen()} popup=${Popup.isOpen()} hole=$holeTop/$holeBottom)") }
             return
         }
-        // Only with room above (scrolled at least the bar's height): the page then scrolls back
-        // as the bar slides, so the text stays still. Near the top it would jump: the bar stays.
-        val y = Tabs.activeView()?.scrollY ?: 0
-        if (y < Math.round(holeTop)) {
-            if (System.currentTimeMillis() - barLogAt > 3000) { barLogAt = System.currentTimeMillis(); U.log("bar: stays (only ${y}px above, needs ${Math.round(holeTop)})") }
-            return
-        }
-        // Still moving after you let go: wait until it stops. Scrolling it back while a fling
-        // pushes it against the end of the page makes the text shake.
-        if (Gestures.settling()) {
-            if (android.os.SystemClock.uptimeMillis() - hideWaitFrom < 3000) {
-                if (!hideWaiting) {
-                    hideWaiting = true
-                    stage.postDelayed(hideRetry, 60)
-                }
-                return
-            }
-        }
-        hideWaiting = false
-        animateBar(1f, keep = true)
+        animateBar(1f)
     }
-    private var hideWaiting = false
-    private var hideWaitFrom = 0L
-    // (Your finger is back on the page: that swipe decides when you let go.)
-    private val hideRetry = Runnable { if (hideWaiting) { hideWaiting = false; if (!Gestures.isTouching()) hideBar(retry = true) } }
 
     /** Swiped down, at the top, a new page, another tab...: the bar comes back. */
-    fun showBar(animate: Boolean, force: Boolean = false, keep: Boolean = false) {
-        // A hide waiting for the page to stop is called off.
-        if (hideWaiting) { hideWaiting = false; stage.removeCallbacks(hideRetry) }
+    fun showBar(animate: Boolean, force: Boolean = false) {
         if (barTarget == 0f && barF == 0f) return
-        if (animate) animateBar(0f, force, keep)
+        if (animate) animateBar(0f, force)
         else {
             barAnim?.cancel(); barGen++
             barF = 0f
