@@ -154,7 +154,9 @@ object Gestures {
             // The page scrolled down, it is at its end, or it can't scroll at all.
             if (scrollSum > 0 || (!v.canScrollVertically(1) && vetoAt < downAt) || (!canScroll && vetoAt < downAt)) { U.log("bar: hide (swipe fy=$fy scrolled=$scrollSum)"); act.hideBar() }
         } else {
-            if (scrollSum < 0 || (!v.canScrollVertically(-1) && vetoAt < downAt) || (!canScroll && vetoAt < downAt)) { U.log("bar: show (swipe down fy=$fy scrolled=$scrollSum top=${!v.canScrollVertically(-1)})"); act.showBar(true, keep = v.canScrollVertically(-1)) }
+            // At the top a swipe down always brings it back, even on pages that keep their touches
+            // (overscroll-behavior, own handlers): nothing else could, the page can't scroll up.
+            if (scrollSum < 0 || !v.canScrollVertically(-1)) { U.log("bar: show (swipe down fy=$fy scrolled=$scrollSum top=${!v.canScrollVertically(-1)})"); act.showBar(true, keep = v.canScrollVertically(-1)) }
         }
     }
 
