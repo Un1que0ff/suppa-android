@@ -121,6 +121,9 @@ object Gestures {
     private var vt: android.view.VelocityTracker? = null
     /** The bar has the swipe: the page's touch was called off and it gets nothing until the bar is all the way. */
     private var held = false
+    /** The bar hid during this touch: AndroidCraft scrolls the page itself until you let go. */
+    private var driving = false
+    private var driveRest = 0f
 
     /** Moves the bar with the finger and says what the page gets of this touch. */
     fun onTouch(v: WebView, e: MotionEvent): Out {
@@ -147,11 +150,14 @@ object Gestures {
                 dragging = false
                 decided = false
                 held = false
+                driving = false
+                driveRest = 0f
                 lastRawY = e.rawY
                 MainActivity.act.holdBar()
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 multi = true; dragging = false; decided = true; if (pulling) cancelPull() else atTop = false
+                if (driving) { driving = false; held = true }
                 if (held) out = Out.SWALLOW
             }
             MotionEvent.ACTION_MOVE -> {
@@ -171,7 +177,13 @@ object Gestures {
                         lastRawY = downRawY
                     }
                 }
-                if (dragging) {
+                if (driving) {
+                    // The page follows the finger, scrolled by AndroidCraft (turning back down, the bar comes first).
+                    val d = e.rawY - lastRawY
+                    lastRawY = e.rawY
+                    drive(v, d - act.dragBar(d))
+                    out = Out.SWALLOW
+                } else if (dragging) {
                     if (vetoAt >= downAt) {
                         // The page said it is its own after all: the bar stops, the page gets the finger back.
                         dragging = false
@@ -182,7 +194,17 @@ object Gestures {
                         val m = act.dragBar(d)
                         var cancel = false
                         if (m != 0f && !held) { held = true; cancel = true }
-                        if (held && d != 0f && (m == 0f || act.barAtEnd(d < 0))) {
+                        if (held && d < 0 && act.barAtEnd(true) && v.canScrollVertically(1)) {
+                            // The bar is hidden: the page doesn't get a new touch (on fast swipes its own
+                            // scrolling would run ahead and jerk back), AndroidCraft scrolls it with the
+                            // finger and flings it when you let go.
+                            held = false
+                            driving = true
+                            drive(v, d - m)
+                            out = if (cancel) Out.CANCEL else Out.SWALLOW
+                            redownAt = android.os.SystemClock.uptimeMillis(); redownLog = 14
+                            U.log("bar: hidden, scrolling the page y=${v.scrollY} d=${d.toInt()} m=${m.toInt()}")
+                        } else if (held && d != 0f && (m == 0f || act.barAtEnd(d < 0))) {
                             held = false
                             outMoved = m
                             outUp = d < 0
@@ -211,6 +233,18 @@ object Gestures {
             MotionEvent.ACTION_UP -> {
                 touching = false
                 var flingY = 0f
+                var throwPage = 0f
+                if (driving) {
+                    driving = false
+                    out = Out.SWALLOW
+                    vt?.let { t ->
+                        val cfg = ViewConfiguration.get(v.context)
+                        t.computeCurrentVelocity(1000, cfg.scaledMaximumFlingVelocity.toFloat())
+                        if (abs(t.yVelocity) > cfg.scaledMinimumFlingVelocity) throwPage = t.yVelocity
+                    }
+                    dragEndAt = System.currentTimeMillis()
+                }
+                if (throwPage != 0f) v.flingScroll(0, (-throwPage).toInt())
                 if (held) {
                     held = false
                     out = Out.SWALLOW
@@ -240,6 +274,7 @@ object Gestures {
             }
             MotionEvent.ACTION_CANCEL -> {
                 touching = false
+                if (driving) { driving = false; out = Out.SWALLOW }
                 if (held) { held = false; out = Out.SWALLOW }
                 dragging = false
                 MainActivity.act.settleBar()
@@ -247,6 +282,13 @@ object Gestures {
             }
         }
         return out
+    }
+
+    /** Scrolls the page by the finger's move [fingerDy] (+ = down: the page goes back up). */
+    private fun drive(v: WebView, fingerDy: Float) {
+        driveRest -= fingerDy
+        val n = driveRest.toInt()
+        if (n != 0) { v.scrollBy(0, n); driveRest -= n }
     }
 
     private fun cancelPull() {
