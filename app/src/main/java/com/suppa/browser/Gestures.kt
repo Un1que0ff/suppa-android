@@ -32,20 +32,13 @@ class PageView(ctx: Context) : WebView(ctx) {
             Gestures.Out.SWALLOW -> return true
             else -> {}
         }
-        val redown = out == Gestures.Out.REDOWN || out == Gestures.Out.CANCEL_REDOWN
-        // (Times only go forward: with a new touch to follow, everything is dated at the last event.)
-        val before = if (redown) Gestures.outPrevTime else e.eventTime
         // The bar takes the swipe: the page's touch is called off (no scroll, tap or long press).
-        if (out == Gestures.Out.CANCEL || out == Gestures.Out.CANCEL_REDOWN) send(e, MotionEvent.ACTION_CANCEL, e.y, before)
-        // The bar is all the way: the page gets a new touch. It starts where the finger was at the
-        // last event, less what the bar took, and moves to where it is now at the real times, so
-        // the page scrolls on by what the bar didn't take, at the finger's own speed (a fast
-        // swipe flings the right amount: no made-up jump the page would take for a fling).
-        if (redown) {
-            val y = e.y - Gestures.outMoved
-            send(e, MotionEvent.ACTION_DOWN, y - Gestures.outRem, before)
-            send(e, MotionEvent.ACTION_MOVE, y, e.eventTime)
-        }
+        if (out == Gestures.Out.CANCEL || out == Gestures.Out.CANCEL_REDOWN) send(e, MotionEvent.ACTION_CANCEL, e.y, e.eventTime)
+        // The bar is all the way: the page gets a new touch, right where the finger is now, and
+        // scrolls from there by itself. (Nothing made up: a jump in a new touch, even a small one,
+        // makes the page's scrolling run ahead and then fall back, the text jerks on fast swipes.)
+        if (out == Gestures.Out.REDOWN || out == Gestures.Out.CANCEL_REDOWN)
+            send(e, MotionEvent.ACTION_DOWN, e.y - Gestures.outMoved, e.eventTime)
         return true
     }
 
@@ -89,6 +82,8 @@ object Gestures {
     private var decided = false
     /** When a touch the bar followed ended. */
     private var dragEndAt = 0L
+    private var redownAt = 0L
+    private var redownLog = 0
     private var lastRawY = 0f
     lateinit var indicator: PullIndicator
     /** AndroidCraft itself scrolls the page (keeping the text still while the bar moves). */
@@ -119,12 +114,6 @@ object Gestures {
         private set
     var outUp = false
         private set
-    /** For REDOWN: the finger's move in this event that the bar didn't take, and the last event's time. */
-    var outRem = 0f
-        private set
-    var outPrevTime = 0L
-        private set
-    private var prevTime = 0L
     private var vt: android.view.VelocityTracker? = null
     /** The bar has the swipe: the page's touch was called off and it gets nothing until the bar is all the way. */
     private var held = false
@@ -136,8 +125,6 @@ object Gestures {
         // The finger's speed on screen (for a quick swipe the bar takes all of: the page still flings).
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { vt?.recycle(); vt = android.view.VelocityTracker.obtain() }
         vt?.let { t -> val c = MotionEvent.obtain(e); c.setLocation(e.rawX, e.rawY); t.addMovement(c); c.recycle() }
-        outPrevTime = prevTime
-        prevTime = e.eventTime
         lastTouch = System.currentTimeMillis()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -184,7 +171,7 @@ object Gestures {
                     if (vetoAt >= downAt) {
                         // The page said it is its own after all: the bar stops, the page gets the finger back.
                         dragging = false
-                        if (held) { held = false; outMoved = 0f; outRem = 0f; outPrevTime = e.eventTime; out = Out.REDOWN }
+                        if (held) { held = false; outMoved = 0f; out = Out.REDOWN }
                     } else {
                         val d = e.rawY - lastRawY
                         lastRawY = e.rawY
@@ -195,8 +182,10 @@ object Gestures {
                             held = false
                             outMoved = m
                             outUp = d < 0
-                            outRem = d - m
                             out = if (cancel) Out.CANCEL_REDOWN else Out.REDOWN
+                            // (For the log: how the page scrolls right after it gets the finger back.)
+                            redownAt = android.os.SystemClock.uptimeMillis(); redownLog = 8
+                            U.log("bar: page takes over y=${v.scrollY} d=${d.toInt()} m=${m.toInt()}")
                         } else if (cancel) out = Out.CANCEL
                         else if (held) out = Out.SWALLOW
                     }
@@ -287,6 +276,7 @@ object Gestures {
     fun onScroll(v: WebView, y: Int, dy: Int) {
         if (Tabs.activeView() !== v || dy == 0 || selfScroll) return
         lastScrollAt = android.os.SystemClock.uptimeMillis()
+        if (redownLog > 0 && lastScrollAt - redownAt < 500) { redownLog--; U.log("bar:  +${lastScrollAt - redownAt}ms y=$y dy=$dy") }
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
         // At the top of the page (scrolled up to it, not just after the bar followed your finger:
