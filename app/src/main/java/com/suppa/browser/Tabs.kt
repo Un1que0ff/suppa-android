@@ -528,6 +528,12 @@ object Tabs {
             javaScriptCanOpenWindowsAutomatically = false
             mediaPlaybackRequiresUserGesture = true
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            // All of the page is drawn ready, not only what shows. While the address bar shows,
+            // the bottom of the page (as tall as the bar) is off the screen and WebView doesn't
+            // draw it; when the bar slides away it must draw that strip at once, and until it is
+            // done it shows its last finished picture, from a moment ago: on fast swipes the page
+            // jumped back a little just after the bar hid. (Only the tab on screen is attached.)
+            offscreenPreRaster = true
             setGeolocationEnabled(true)
             allowFileAccess = false
             textZoom = Prefs.textZoom
