@@ -22,13 +22,28 @@ import kotlin.math.min
  */
 @SuppressLint("ViewConstructor")
 class PageView(ctx: Context) : WebView(ctx) {
+    /**
+     * The down time of the touch the page got when the bar handed the finger back (0: none).
+     * The page's engine knows a touch by its down time: the new touch must have its own, and the
+     * rest of the finger's moves are passed on with it. (With the first touch's down time, the engine
+     * still measured from where the finger first went down, before it moved the bar: on a fast swipe
+     * the page ran ahead by the bar's height and was pulled back a moment later.)
+     */
+    private var newDown = 0L
+
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) newDown = 0L
         val out = Gestures.onTouch(this, e)
         // A tap after the address bar or a menu had the focus: the page takes it
         // first, so its drop-down lists (<select>) and text fields open on the first tap.
         if (e.actionMasked == MotionEvent.ACTION_DOWN && !hasFocus()) requestFocus()
         when (out) {
-            Gestures.Out.PASS -> return super.dispatchTouchEvent(e)
+            Gestures.Out.PASS -> {
+                if (newDown == 0L) return super.dispatchTouchEvent(e)
+                val c = withDownTime(e, newDown)
+                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) newDown = 0L
+                return try { super.dispatchTouchEvent(c) } finally { c.recycle() }
+            }
             Gestures.Out.SWALLOW -> return true
             else -> {}
         }
@@ -48,10 +63,38 @@ class PageView(ctx: Context) : WebView(ctx) {
         // Made on screen, then moved into the page: the page knows where it is on screen from
         // the difference (a made-up touch without it looks as if the page were at the very top).
         val pc = arrayOf(MotionEvent.PointerCoords().also { e.getPointerCoords(0, it); it.x = e.rawX; it.y = e.rawY })
-        val m = MotionEvent.obtain(e.downTime, time, action, 1, pp, pc, e.metaState, e.buttonState,
+        // A new touch starts now; calling one off uses the down time the page knows it by.
+        val down = when {
+            action == MotionEvent.ACTION_DOWN -> time
+            newDown != 0L -> newDown
+            else -> e.downTime
+        }
+        newDown = if (action == MotionEvent.ACTION_DOWN) time else 0L
+        val m = MotionEvent.obtain(down, time, action, 1, pp, pc, e.metaState, e.buttonState,
             e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags)
         m.offsetLocation(e.x - e.rawX, y - e.rawY)
         try { super.dispatchTouchEvent(m) } finally { m.recycle() }
+    }
+
+    /** A copy of [e] (every finger, every in-between sample, the same place on screen) with another down time. */
+    private fun withDownTime(e: MotionEvent, down: Long): MotionEvent {
+        val n = e.pointerCount
+        val h = e.historySize
+        // Built on screen, then moved into the page, so the copy knows where the page is on screen.
+        val ox = e.rawX - e.getX(0)
+        val oy = e.rawY - e.getY(0)
+        val pp = Array(n) { i -> MotionEvent.PointerProperties().also { e.getPointerProperties(i, it) } }
+        fun coords(pos: Int): Array<MotionEvent.PointerCoords> = Array(n) { i ->
+            MotionEvent.PointerCoords().also {
+                if (pos < h) e.getHistoricalPointerCoords(i, pos, it) else e.getPointerCoords(i, it)
+                it.x += ox; it.y += oy
+            }
+        }
+        val c = MotionEvent.obtain(down, if (h > 0) e.getHistoricalEventTime(0) else e.eventTime, e.action, n, pp, coords(0),
+            e.metaState, e.buttonState, e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags)
+        for (pos in 1..h) c.addBatch(if (pos < h) e.getHistoricalEventTime(pos) else e.eventTime, coords(pos), e.metaState)
+        c.offsetLocation(-ox, -oy)
+        return c
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
