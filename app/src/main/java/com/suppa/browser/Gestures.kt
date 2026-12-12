@@ -24,10 +24,8 @@ import kotlin.math.min
 class PageView(ctx: Context) : WebView(ctx) {
     /**
      * The down time of the touch the page got when the bar handed the finger back (0: none).
-     * The page's engine knows a touch by its down time: the new touch must have its own, and the
-     * rest of the finger's moves are passed on with it. (With the first touch's down time, the engine
-     * still measured from where the finger first went down, before it moved the bar: on a fast swipe
-     * the page ran ahead by the bar's height and was pulled back a moment later.)
+     * The page's engine knows a touch by its down time: the new touch has its own, and the rest
+     * of the finger's moves are passed on with it (a clean new touch, like a real one).
      */
     private var newDown = 0L
 
@@ -39,10 +37,10 @@ class PageView(ctx: Context) : WebView(ctx) {
         if (e.actionMasked == MotionEvent.ACTION_DOWN && !hasFocus()) requestFocus()
         when (out) {
             Gestures.Out.PASS -> {
-                if (newDown == 0L) return super.dispatchTouchEvent(e)
+                if (newDown == 0L) return pass(e)
                 val c = withDownTime(e, newDown)
                 if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) newDown = 0L
-                return try { super.dispatchTouchEvent(c) } finally { c.recycle() }
+                return try { pass(c) } finally { c.recycle() }
             }
             Gestures.Out.SWALLOW -> return true
             else -> {}
@@ -73,8 +71,23 @@ class PageView(ctx: Context) : WebView(ctx) {
         val m = MotionEvent.obtain(down, time, action, 1, pp, pc, e.metaState, e.buttonState,
             e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags)
         m.offsetLocation(e.x - e.rawX, y - e.rawY)
-        try { super.dispatchTouchEvent(m) } finally { m.recycle() }
+        try { pass(m) } finally { m.recycle() }
     }
+
+    /** The touch the page is handling right now (for the scroll check: which touch moved it). */
+    private var handling: String? = null
+
+    /** Gives the page a touch (and, right after the bar handed it back, writes it to the log). */
+    private fun pass(m: MotionEvent): Boolean {
+        val what = Gestures.touchText(m)
+        Gestures.touchLog(what)
+        handling = what
+        try { return super.dispatchTouchEvent(m) } finally { handling = null }
+    }
+
+    // The scroll check: a sudden step back while scrolling one way is written down with what did it.
+    private var lastDy = 0
+    private var lastDyAt = 0L
 
     /** A copy of [e] (every finger, every in-between sample, the same place on screen) with another down time. */
     private fun withDownTime(e: MotionEvent, down: Long): MotionEvent {
@@ -99,7 +112,15 @@ class PageView(ctx: Context) : WebView(ctx) {
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
-        Gestures.onScroll(this, t, t - oldt)
+        val dy = t - oldt
+        if (dy != 0) {
+            val now = android.os.SystemClock.uptimeMillis()
+            val back = lastDy != 0 && (dy > 0) != (lastDy > 0) && now - lastDyAt < 150 && abs(dy) >= 60
+            if (back || abs(dy) >= 120) Gestures.jump(this, oldt, dy, Throwable(), handling)
+            lastDy = dy
+            lastDyAt = now
+        }
+        Gestures.onScroll(this, t, dy)
     }
 }
 
@@ -169,9 +190,58 @@ object Gestures {
     private var infoOut = ""
     private var infoOutAt = 0L
     fun infoText(): String {
-        val ago = android.os.SystemClock.uptimeMillis() - infoOutAt
+        val now = android.os.SystemClock.uptimeMillis()
+        val ago = now - infoOutAt
         return (if (touching) "finger down" else "finger up") + (if (held) " HELD" else "") + (if (dragging) " drag" else "") +
-            "\nlast: $infoOut ${if (ago < 5000) "${ago}ms ago" else ""}"
+            "\nlast: $infoOut ${if (ago < 5000) "${ago}ms ago" else ""}" +
+            (if (now - jumpAt < 8000) "\n$jumpText" else "")
+    }
+
+    // ---- the scroll check: what makes the page step back ----
+    /** When the bar last took the finger (the page's touch was called off). */
+    private var heldAt = 0L
+    private var jumpAt = 0L
+    private var jumpText = ""
+    /** How many of the page's touches right after the bar handed the finger back are still written down. */
+    private var touchLogLeft = 0
+
+    /** One touch in a few words: what, where in the page and on screen, when (to the page and to the finger). */
+    fun touchText(m: MotionEvent): String {
+        val a = when (m.actionMasked) {
+            MotionEvent.ACTION_DOWN -> "DOWN"; MotionEvent.ACTION_MOVE -> "MOVE"; MotionEvent.ACTION_UP -> "UP"
+            MotionEvent.ACTION_CANCEL -> "CANCEL"; else -> "A${m.actionMasked}"
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        return "$a y=${m.y.toInt()} raw=${m.rawY.toInt()} h=${m.historySize} n=${m.pointerCount} " +
+            "t=${m.eventTime - redownAt} down=${m.downTime - redownAt} late=${now - m.eventTime}"
+    }
+
+    /** Right after the bar handed the finger back: every touch the page gets goes to the log. */
+    fun touchLog(what: String) {
+        if (touchLogLeft <= 0) return
+        touchLogLeft--
+        U.log("bar:  page gets $what")
+    }
+
+    /** The page scrolled a big step back: written down with what did it (the call chain), and shown in the box. */
+    fun jump(v: WebView, from: Int, dy: Int, at: Throwable, during: String?) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val chain = ArrayList<String>()
+        for (f in at.stackTrace.drop(1)) {
+            val n = f.className.substringAfterLast('.') + "." + f.methodName
+            if (chain.lastOrNull() != n) chain.add(n)
+        }
+        val src = when {
+            during != null -> "in touch"
+            chain.any { it.contains("Choreographer") } -> if (chain.any { it.contains("draw", true) }) "in frame draw" else "in frame"
+            else -> "from queue"
+        }
+        val loc = IntArray(2).also { v.getLocationOnScreen(it) }
+        jumpAt = now
+        jumpText = "JUMP $dy +${now - redownAt}ms $src"
+        U.log("bar: JUMP y=$from dy=$dy at +${now - redownAt}ms after the page took over, +${now - heldAt}ms after the bar took the finger; " +
+            "touching=$touching finger=${lastRawY.toInt()} pageOnScreen=${loc[1]} during=${during ?: "-"}\n  chain: ${chain.take(40).joinToString(" < ")}")
+        MainActivity.act.infoPoke()
     }
 
     /** Moves the bar with the finger and says what the page gets of this touch. */
@@ -240,14 +310,14 @@ object Gestures {
                         lastRawY = e.rawY
                         val m = act.dragBar(d)
                         var cancel = false
-                        if (m != 0f && !held) { held = true; cancel = true }
+                        if (m != 0f && !held) { held = true; cancel = true; heldAt = android.os.SystemClock.uptimeMillis() }
                         if (held && d != 0f && (m == 0f || act.barAtEnd(d < 0))) {
                             held = false
                             outMoved = m
                             outUp = d < 0
                             out = if (cancel) Out.CANCEL_REDOWN else Out.REDOWN
                             // (For the log: how the page scrolls right after it gets the finger back.)
-                            redownAt = android.os.SystemClock.uptimeMillis(); redownLog = 14
+                            redownAt = android.os.SystemClock.uptimeMillis(); redownLog = 40; touchLogLeft = 40
                             U.log("bar: page takes over y=${v.scrollY} d=${d.toInt()} m=${m.toInt()} finger=${e.rawY.toInt()} at=${(e.rawY - e.y + m).toInt()}")
                         } else if (cancel) out = Out.CANCEL
                         else if (held) out = Out.SWALLOW
@@ -340,7 +410,7 @@ object Gestures {
         if (Tabs.activeView() !== v || dy == 0 || selfScroll) return
         lastScrollAt = android.os.SystemClock.uptimeMillis()
         MainActivity.act.infoPoke()
-        if (redownLog > 0 && lastScrollAt - redownAt < 500) { redownLog--; U.log("bar:  +${lastScrollAt - redownAt}ms y=$y dy=$dy finger=${lastRawY.toInt()}") }
+        if (redownLog > 0 && lastScrollAt - redownAt < 600) { redownLog--; U.log("bar:  +${lastScrollAt - redownAt}ms y=$y dy=$dy finger=${lastRawY.toInt()}") }
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
         // At the top of the page (scrolled up to it, not just after the bar followed your finger:
