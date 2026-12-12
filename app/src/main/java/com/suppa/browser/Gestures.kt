@@ -42,11 +42,15 @@ class PageView(ctx: Context) : WebView(ctx) {
         return true
     }
 
+    /** A touch for the page at [y] in the page, with the finger's true place on screen (like a real one). */
     private fun send(e: MotionEvent, action: Int, y: Float, time: Long) {
         val pp = arrayOf(MotionEvent.PointerProperties().also { e.getPointerProperties(0, it) })
-        val pc = arrayOf(MotionEvent.PointerCoords().also { e.getPointerCoords(0, it); it.y = y })
+        // Made on screen, then moved into the page: the page knows where it is on screen from
+        // the difference (a made-up touch without it looks as if the page were at the very top).
+        val pc = arrayOf(MotionEvent.PointerCoords().also { e.getPointerCoords(0, it); it.x = e.rawX; it.y = e.rawY })
         val m = MotionEvent.obtain(e.downTime, time, action, 1, pp, pc, e.metaState, e.buttonState,
             e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags)
+        m.offsetLocation(e.x - e.rawX, y - e.rawY)
         try { super.dispatchTouchEvent(m) } finally { m.recycle() }
     }
 
@@ -184,8 +188,8 @@ object Gestures {
                             outUp = d < 0
                             out = if (cancel) Out.CANCEL_REDOWN else Out.REDOWN
                             // (For the log: how the page scrolls right after it gets the finger back.)
-                            redownAt = android.os.SystemClock.uptimeMillis(); redownLog = 8
-                            U.log("bar: page takes over y=${v.scrollY} d=${d.toInt()} m=${m.toInt()}")
+                            redownAt = android.os.SystemClock.uptimeMillis(); redownLog = 14
+                            U.log("bar: page takes over y=${v.scrollY} d=${d.toInt()} m=${m.toInt()} finger=${e.rawY.toInt()} at=${(e.rawY - e.y + m).toInt()}")
                         } else if (cancel) out = Out.CANCEL
                         else if (held) out = Out.SWALLOW
                     }
@@ -276,7 +280,7 @@ object Gestures {
     fun onScroll(v: WebView, y: Int, dy: Int) {
         if (Tabs.activeView() !== v || dy == 0 || selfScroll) return
         lastScrollAt = android.os.SystemClock.uptimeMillis()
-        if (redownLog > 0 && lastScrollAt - redownAt < 500) { redownLog--; U.log("bar:  +${lastScrollAt - redownAt}ms y=$y dy=$dy") }
+        if (redownLog > 0 && lastScrollAt - redownAt < 500) { redownLog--; U.log("bar:  +${lastScrollAt - redownAt}ms y=$y dy=$dy finger=${lastRawY.toInt()}") }
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
         // At the top of the page (scrolled up to it, not just after the bar followed your finger:
