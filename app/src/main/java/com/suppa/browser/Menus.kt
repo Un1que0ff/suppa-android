@@ -109,6 +109,7 @@ object Menus {
                     Item.sep(),
                     Item(64, "Want a new feature? Write me").glyph("bulb"),
                     Item(65, "Report a bug").glyph("bug"),
+                    Item(70, "Scroll info on screen").glyph("info").checked(Prefs.scrollInfo),
                     Item.sep(),
                     Item(22, "About AndroidCraft").glyph("info"),
                 ),
@@ -186,6 +187,7 @@ object Menus {
                 63 -> Commands.run("whats_new")
                 64 -> Commands.run("feature")
                 65 -> Commands.run("bug")
+                70 -> { Prefs.scrollInfo = !Prefs.scrollInfo; Prefs.save(); MainActivity.act.infoPoke() }
                 40 -> Commands.run("backup")
                 41 -> Commands.run("restore")
                 42 -> Commands.run("import")

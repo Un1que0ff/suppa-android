@@ -122,8 +122,24 @@ object Gestures {
     /** The bar has the swipe: the page's touch was called off and it gets nothing until the bar is all the way. */
     private var held = false
 
+    // For the scroll info on screen: what the last touches did.
+    private var infoOut = ""
+    private var infoOutAt = 0L
+    fun infoText(): String {
+        val ago = android.os.SystemClock.uptimeMillis() - infoOutAt
+        return (if (touching) "finger down" else "finger up") + (if (held) " HELD" else "") + (if (dragging) " drag" else "") +
+            "\nlast: $infoOut ${if (ago < 5000) "${ago}ms ago" else ""}"
+    }
+
     /** Moves the bar with the finger and says what the page gets of this touch. */
     fun onTouch(v: WebView, e: MotionEvent): Out {
+        val out = onTouchIn(v, e)
+        if (out != Out.PASS && out != Out.SWALLOW) { infoOut = out.name; infoOutAt = android.os.SystemClock.uptimeMillis() }
+        MainActivity.act.infoPoke()
+        return out
+    }
+
+    private fun onTouchIn(v: WebView, e: MotionEvent): Out {
         if (Tabs.activeView() !== v) return Out.PASS
         var out = Out.PASS
         // The finger's speed on screen (for a quick swipe the bar takes all of: the page still flings).
@@ -280,6 +296,7 @@ object Gestures {
     fun onScroll(v: WebView, y: Int, dy: Int) {
         if (Tabs.activeView() !== v || dy == 0 || selfScroll) return
         lastScrollAt = android.os.SystemClock.uptimeMillis()
+        MainActivity.act.infoPoke()
         if (redownLog > 0 && lastScrollAt - redownAt < 500) { redownLog--; U.log("bar:  +${lastScrollAt - redownAt}ms y=$y dy=$dy finger=${lastRawY.toInt()}") }
         val act = MainActivity.act
         if (touching) { scrollSum += dy; return }
