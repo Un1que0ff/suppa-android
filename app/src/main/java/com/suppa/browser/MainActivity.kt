@@ -264,6 +264,37 @@ class MainActivity : Activity() {
             val visible = Math.round(stage.paddingTop + inner - bottomReserve - top)
             pages.clipBounds = if (visible < pages.height - 1) android.graphics.Rect(0, 0, pages.width, maxOf(0, visible)) else null
         } else if (pages.clipBounds != null) pages.clipBounds = null
+        syncPageViewport()
+    }
+
+    /** The page was last told it hangs below the window by nothing (as with the bar hidden). */
+    private var toldNoOverhang = false
+
+    /**
+     * The page's engine (Android 11 and later) makes the part of the page you can see as tall as
+     * the part above the window's bottom: while the bar shows, the page hangs below the window by
+     * the bar's height, and the engine leaves that strip out. But it only looks again 200 ms after
+     * the page moves. On a fast swipe the page was already scrolling with the bar gone, and the
+     * first bar's height of the scroll went into the too-short visible part; when the engine looked
+     * again, that part grew back and the page jumped back by exactly the bar's height.
+     * So it is told at once (window insets make it look right away): from the moment the bar starts
+     * to hide, as if it were hidden (the page can only scroll once it is: until then the bar
+     * takes the finger); once the bar is all the way back, where the page really is.
+     */
+    private fun syncPageViewport() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        val v = Tabs.activeView() ?: return
+        if (barF <= 0f) {
+            if (toldNoOverhang) { toldNoOverhang = false; v.dispatchApplyWindowInsets(WindowInsets.CONSUMED) }
+            return
+        }
+        // (Every move: the engine's own late look, while the bar was part way, may have told it otherwise.)
+        val now = pages.translationY
+        val hidden = (stage.paddingTop - pages.top).toFloat()
+        if (now != hidden) pages.translationY = hidden
+        v.dispatchApplyWindowInsets(WindowInsets.CONSUMED)
+        if (now != hidden) pages.translationY = now
+        toldNoOverhang = true
     }
 
     /** Which animation is running (a cancelled one's late frames are dropped). */
